@@ -1,0 +1,2246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lingua Log — FSI Time Tracker</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#12242E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lingua Log">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<style>
+  :root{
+    --ink: #12242E;
+    --ink-soft: #1E3644;
+    --paper: #EDE6D3;
+    --paper-dim: #E1D8C0;
+    --brass: #C9A44C;
+    --brass-dim: #8E7638;
+    --sage: #7C9B79;
+    --stamp-red: #A9442E;
+    --text-on-ink: #EDE6D3;
+    --text-muted: #9FB3BD;
+    --font-display: 'Fraunces', serif;
+    --font-body: 'Source Serif 4', serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background: var(--ink);
+    color: var(--text-on-ink);
+    font-family: var(--font-body);
+    min-height:100vh;
+  }
+  .app{
+    display:flex;
+    min-height:100vh;
+  }
+  /* ---------- Sidebar ---------- */
+  .sidebar{
+    width:300px;
+    flex-shrink:0;
+    background: var(--ink-soft);
+    border-right: 1px solid rgba(201,164,76,0.25);
+    padding: 28px 20px;
+    display:flex;
+    flex-direction:column;
+    gap:20px;
+  }
+  .brand{
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    margin-bottom:6px;
+  }
+  .brand h1{
+    font-family: var(--font-display);
+    font-weight:700;
+    font-size:28px;
+    margin:0;
+    letter-spacing:0.3px;
+  }
+  .brand span{
+    font-family: var(--font-mono);
+    font-size:11px;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    color: var(--brass);
+  }
+  .lang-list{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    overflow-y:auto;
+    flex:1;
+  }
+  .lang-card{
+    position:relative;
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:12px 14px;
+    border-radius:10px;
+    border:1px solid rgba(201,164,76,0.2);
+    background: rgba(237,230,211,0.03);
+    cursor:pointer;
+    transition: background .15s ease, border-color .15s ease;
+  }
+  .lang-card:hover{ background: rgba(237,230,211,0.07); }
+  .lang-card.active{
+    border-color: var(--brass);
+    background: rgba(201,164,76,0.12);
+  }
+  .stamp{
+    width:38px; height:38px;
+    border-radius:50%;
+    border:2px solid var(--brass);
+    display:flex; align-items:center; justify-content:center;
+    font-family: var(--font-display);
+    font-weight:700;
+    font-size:15px;
+    color: var(--brass);
+    flex-shrink:0;
+  }
+  .lang-meta{ flex:1; min-width:0; }
+  .lang-meta .name{
+    font-family: var(--font-display);
+    font-weight:600;
+    font-size:15px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .lang-meta .sub{
+    font-family: var(--font-mono);
+    font-size:11px;
+    color: var(--text-muted);
+  }
+  .lang-remove{
+    background:none; border:none; color: var(--text-muted);
+    cursor:pointer; font-size:16px; padding:2px 6px; border-radius:6px;
+    opacity:0; transition: opacity .15s ease;
+  }
+  .lang-card:hover .lang-remove{ opacity:0.7; }
+  .lang-remove:hover{ color: var(--stamp-red); opacity:1; }
+
+  .add-lang-btn{
+    font-family: var(--font-mono);
+    font-size:12px;
+    letter-spacing:0.5px;
+    text-transform:uppercase;
+    background: transparent;
+    border: 1px dashed rgba(201,164,76,0.5);
+    color: var(--brass);
+    padding: 12px;
+    border-radius:10px;
+    cursor:pointer;
+    transition: background .15s ease;
+  }
+  .add-lang-btn:hover{ background: rgba(201,164,76,0.1); }
+
+  .empty-note{
+    font-family: var(--font-mono);
+    font-size:12px;
+    color: var(--text-muted);
+    line-height:1.6;
+  }
+
+  /* ---------- Main ---------- */
+  .main{
+    flex:1;
+    padding: 36px 44px;
+    overflow-y:auto;
+  }
+  .placeholder{
+    height:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    gap:10px;
+    color: var(--text-muted);
+    text-align:center;
+  }
+  .placeholder h2{
+    font-family: var(--font-display);
+    color: var(--paper);
+    font-weight:600;
+  }
+
+  .main-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    margin-bottom:32px;
+    flex-wrap:wrap;
+    gap:16px;
+  }
+  .main-header h2{
+    font-family: var(--font-display);
+    font-size:34px;
+    font-weight:700;
+    margin:0 0 4px 0;
+  }
+  .main-header .cat-tag{
+    font-family: var(--font-mono);
+    font-size:12px;
+    letter-spacing:0.8px;
+    text-transform:uppercase;
+    color: var(--brass);
+  }
+  .stage-badge{
+    font-family: var(--font-mono);
+    font-size:12px;
+    letter-spacing:0.6px;
+    text-transform:uppercase;
+    background: rgba(124,155,121,0.18);
+    color: var(--sage);
+    border:1px solid rgba(124,155,121,0.5);
+    padding:8px 14px;
+    border-radius:999px;
+    height:fit-content;
+  }
+
+  .panels{
+    display:grid;
+    grid-template-columns: 300px 1fr;
+    gap:28px;
+    margin-bottom:32px;
+  }
+  @media (max-width: 880px){
+    .panels{ grid-template-columns: 1fr; }
+    .sidebar{ width:100%; }
+    .app{ flex-direction:column; }
+    .main{ padding:24px; }
+  }
+
+  /* Chronometer */
+  .chrono-card{
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: 16px;
+    padding: 28px 22px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:16px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+  }
+  .chrono-ring-wrap{ position:relative; width:200px; height:200px; }
+  .chrono-ring-wrap svg{ transform: rotate(-90deg); }
+  .chrono-time{
+    position:absolute; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    font-family: var(--font-mono);
+    font-size:26px;
+    font-weight:700;
+    letter-spacing:1px;
+  }
+  .chrono-buttons{ display:flex; gap:10px; }
+  .btn{
+    font-family: var(--font-mono);
+    font-size:12px;
+    letter-spacing:0.6px;
+    text-transform:uppercase;
+    padding:10px 16px;
+    border-radius:8px;
+    border:none;
+    cursor:pointer;
+    transition: transform .1s ease, opacity .15s ease;
+  }
+  .btn:active{ transform: scale(0.96); }
+  .btn-start{ background: var(--sage); color: #17301A; }
+  .btn-pause{ background: var(--brass); color: #3A2C08; }
+  .btn-stop{ background: var(--stamp-red); color: #FCEEE9; }
+  .btn:disabled{ opacity:0.35; cursor:not-allowed; }
+  .chrono-note{
+    width:100%;
+    font-family: var(--font-body);
+    font-size:13px;
+  }
+  .chrono-note input{
+    width:100%;
+    padding:8px 10px;
+    border-radius:8px;
+    border:1px solid rgba(18,36,46,0.25);
+    font-family: var(--font-body);
+    font-size:13px;
+    background: rgba(255,255,255,0.5);
+  }
+
+  /* Right column */
+  .right-col{ display:flex; flex-direction:column; gap:24px; }
+
+  .progress-card, .manual-card, .history-card{
+    background: rgba(237,230,211,0.05);
+    border: 1px solid rgba(201,164,76,0.18);
+    border-radius:14px;
+    padding:22px 24px;
+  }
+  .card-title{
+    font-family: var(--font-display);
+    font-weight:600;
+    font-size:16px;
+    margin:0 0 16px 0;
+    color: var(--paper);
+  }
+
+  .hours-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    margin-bottom:14px;
+    font-family: var(--font-mono);
+  }
+  .hours-row .logged{ font-size:24px; color: var(--brass); font-weight:700; }
+  .hours-row .of-total{ font-size:13px; color: var(--text-muted); }
+
+  .track{
+    position:relative;
+    height:10px;
+    background: rgba(255,255,255,0.08);
+    border-radius:6px;
+    margin: 26px 4px 10px 4px;
+  }
+  .track-fill{
+    height:100%;
+    border-radius:6px;
+    background: linear-gradient(90deg, var(--sage), var(--brass));
+  }
+  .tick{
+    position:absolute;
+    top:-14px;
+    transform: translateX(-50%);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:6px;
+  }
+  .tick .dot{
+    width:10px; height:10px;
+    border-radius:50%;
+    background: var(--ink-soft);
+    border:2px solid var(--brass-dim);
+    margin-top:14px;
+  }
+  .tick.reached .dot{ background: var(--brass); border-color: var(--brass); }
+  .tick label{
+    font-family: var(--font-mono);
+    font-size:10px;
+    letter-spacing:0.4px;
+    text-transform:uppercase;
+    color: var(--text-muted);
+    white-space:nowrap;
+  }
+  .tick.reached label{ color: var(--paper); }
+
+  .manual-form{ display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; }
+  .field{ display:flex; flex-direction:column; gap:5px; }
+  .field label{
+    font-family: var(--font-mono);
+    font-size:10px;
+    letter-spacing:0.5px;
+    text-transform:uppercase;
+    color: var(--text-muted);
+  }
+  .field input{
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(201,164,76,0.3);
+    color: var(--text-on-ink);
+    border-radius:8px;
+    padding:8px 10px;
+    font-family: var(--font-body);
+    font-size:13px;
+  }
+  .field input[type=number]{ width:80px; }
+  .field input[type=date]{ width:150px; }
+  .field.grow{ flex:1; min-width:140px; }
+  .btn-add{
+    background: var(--brass);
+    color: #3A2C08;
+    font-family: var(--font-mono);
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:0.5px;
+    border:none;
+    padding:9px 16px;
+    border-radius:8px;
+    cursor:pointer;
+  }
+
+  .history-list{ display:flex; flex-direction:column; gap:0; max-height:280px; overflow-y:auto; }
+  .history-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:10px 0;
+    border-bottom:1px solid rgba(255,255,255,0.06);
+    font-size:13px;
+  }
+  .history-row .date{ font-family: var(--font-mono); font-size:11px; color: var(--text-muted); width:80px; flex-shrink:0; }
+  .history-row .dur{ font-family: var(--font-mono); font-weight:700; color: var(--brass); width:70px; flex-shrink:0; }
+  .history-row .note{ flex:1; color: var(--paper); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .history-row .del{ background:none; border:none; color: var(--text-muted); cursor:pointer; font-size:14px; }
+  .history-row .del:hover{ color: var(--stamp-red); }
+  .history-empty{ color: var(--text-muted); font-family: var(--font-mono); font-size:12px; padding:8px 0; }
+
+  /* Modal */
+  .modal-overlay{
+    position:fixed; inset:0;
+    background: rgba(10,18,22,0.7);
+    display:flex; align-items:center; justify-content:center;
+    z-index:50;
+  }
+  .modal{
+    background: var(--paper);
+    color: var(--ink);
+    border-radius:16px;
+    padding:28px;
+    width:420px;
+    max-width:90vw;
+    max-height:85vh;
+    overflow-y:auto;
+  }
+  .modal.modal-wide{ width:820px; max-width:94vw; }
+  .modal h3{
+    font-family: var(--font-display);
+    margin:0 0 18px 0;
+    font-size:22px;
+  }
+  .modal .field label{ color: rgba(18,36,46,0.6); }
+  .modal .field input, .modal select{
+    background: rgba(255,255,255,0.6);
+    border: 1px solid rgba(18,36,46,0.2);
+    color: var(--ink);
+    border-radius:8px;
+    padding:9px 10px;
+    font-family: var(--font-body);
+    font-size:14px;
+    width:100%;
+  }
+  .modal-tabs{ display:flex; gap:8px; margin-bottom:18px; }
+  .modal-tab{
+    flex:1;
+    text-align:center;
+    padding:8px;
+    border-radius:8px;
+    font-family: var(--font-mono);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.4px;
+    cursor:pointer;
+    border:1px solid rgba(18,36,46,0.2);
+    background:transparent;
+  }
+  .modal-tab.active{ background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .modal-actions{ display:flex; justify-content:flex-end; gap:10px; margin-top:20px; }
+  .btn-ghost{
+    background:none; border:1px solid rgba(18,36,46,0.3);
+    color: var(--ink); padding:9px 16px; border-radius:8px;
+    font-family: var(--font-mono); font-size:12px; text-transform:uppercase; cursor:pointer;
+  }
+  .field-stack{ display:flex; flex-direction:column; gap:14px; margin-bottom:6px; }
+  .modal .hint{ font-family: var(--font-mono); font-size:11px; color: rgba(18,36,46,0.55); margin-top:4px; }
+
+  /* Goals & pace */
+  .goal-row{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    padding-top:14px; margin-top:14px; border-top:1px solid rgba(255,255,255,0.08);
+  }
+  .goal-row select{
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(201,164,76,0.3);
+    color: var(--text-on-ink);
+    border-radius:8px; padding:7px 9px;
+    font-family: var(--font-body); font-size:13px;
+  }
+  .goal-summary{ font-family: var(--font-mono); font-size:12px; color: var(--text-muted); }
+  .goal-summary b{ color: var(--sage); }
+  .goal-bar{ position:relative; height:8px; background: rgba(255,255,255,0.08); border-radius:5px; margin-top:8px; width:100%; }
+  .goal-bar-fill{ height:100%; border-radius:5px; background: var(--sage); }
+  .pace-note{
+    font-family: var(--font-mono); font-size:12px; color: var(--text-muted);
+    margin-top:16px; line-height:1.6;
+  }
+  .pace-note b{ color: var(--paper); }
+  .today-summary{
+    font-family: var(--font-mono); font-size:12px; color: var(--text-muted);
+    margin-bottom:14px; padding-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08);
+    display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;
+  }
+  .today-summary b{ color: var(--brass); }
+  .btn-repeat{
+    background: transparent;
+    border:1px solid rgba(201,164,76,0.4);
+    color: var(--brass);
+    font-family: var(--font-mono); font-size:11px; text-transform:uppercase; letter-spacing:0.4px;
+    padding:7px 12px; border-radius:8px; cursor:pointer;
+  }
+  .btn-repeat:hover{ background: rgba(201,164,76,0.1); }
+  .btn-repeat:disabled{ opacity:0.3; cursor:not-allowed; }
+  .card-header-row{ display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+  .card-header-row .card-title{ margin-bottom:0; }
+  .btn-export{
+    background:none; border:1px solid rgba(201,164,76,0.4); color: var(--brass);
+    font-family: var(--font-mono); font-size:11px; text-transform:uppercase; letter-spacing:0.4px;
+    padding:6px 11px; border-radius:8px; cursor:pointer;
+  }
+  .btn-export:hover{ background: rgba(201,164,76,0.1); }
+
+  /* Edit row */
+  .history-row.editing{ gap:8px; flex-wrap:wrap; padding:12px 0; }
+  .history-row.editing input{
+    background: rgba(255,255,255,0.08);
+    border:1px solid rgba(201,164,76,0.35);
+    color: var(--text-on-ink);
+    border-radius:6px; padding:5px 7px;
+    font-family: var(--font-body); font-size:12px;
+  }
+  .history-row.editing input[type=date]{ width:126px; }
+  .history-row .unit{ font-family: var(--font-mono); font-size:11px; color: var(--text-muted); }
+  .icon-btn{ background:none; border:none; cursor:pointer; font-size:14px; color: var(--text-muted); padding:2px 6px; }
+  .icon-btn.edit:hover{ color: var(--brass); }
+  .icon-btn.save:hover{ color: var(--sage); }
+  .icon-btn.cancel:hover{ color: var(--stamp-red); }
+
+  /* Insights: heatmap + chart */
+  .insights-grid{
+    display:grid;
+    grid-template-columns: 1fr 1fr;
+    gap:24px;
+    margin-bottom:32px;
+  }
+  @media (max-width: 880px){ .insights-grid{ grid-template-columns: 1fr; } }
+  .insight-card{
+    background: rgba(237,230,211,0.05);
+    border: 1px solid rgba(201,164,76,0.18);
+    border-radius:14px;
+    padding:22px 24px;
+  }
+  .heatmap-wrap{ overflow-x:auto; padding-bottom:6px; }
+  .heatmap-grid{
+    display:grid;
+    grid-auto-flow:column;
+    grid-template-rows: repeat(7, 12px);
+    gap:3px;
+  }
+  .heatmap-cell{ width:12px; height:12px; border-radius:3px; background: rgba(255,255,255,0.06); }
+  .heatmap-cell-clickable{ cursor:pointer; transition: transform .1s ease, outline-color .1s ease; }
+  .heatmap-cell-clickable:hover{ transform: scale(1.25); }
+  .heatmap-cell-clickable:focus-visible{ outline:2px solid var(--brass); outline-offset:1px; transform: scale(1.25); }
+  .heatmap-legend{ display:flex; align-items:center; gap:5px; margin-top:12px; font-family: var(--font-mono); font-size:10px; color: var(--text-muted); }
+  .heatmap-legend .heatmap-cell{ width:10px; height:10px; }
+
+  .chart-toggle{ display:flex; gap:6px; }
+  .chart-toggle button{
+    background:none; border:1px solid rgba(201,164,76,0.3); color: var(--text-muted);
+    font-family: var(--font-mono); font-size:10px; text-transform:uppercase; letter-spacing:0.4px;
+    padding:5px 10px; border-radius:6px; cursor:pointer;
+  }
+  .chart-toggle button.active{ background: var(--brass); color:#3A2C08; border-color: var(--brass); }
+  .chart-bars{ display:flex; align-items:flex-end; gap:6px; height:130px; margin-top:18px; }
+  .chart-bar-wrap{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; }
+  .chart-bar{ width:100%; max-width:26px; border-radius:4px 4px 0 0; background: linear-gradient(180deg, var(--brass), var(--sage)); min-height:2px; }
+  .chart-bar-label{ font-family: var(--font-mono); font-size:9px; color: var(--text-muted); margin-top:6px; white-space:nowrap; }
+  .chart-empty{ color: var(--text-muted); font-family: var(--font-mono); font-size:12px; }
+
+  /* View tabs (Log / Insights) */
+  .view-tabs{
+    display:flex;
+    gap:8px;
+    margin-bottom:28px;
+    position:sticky;
+    top:0;
+    z-index:5;
+    background: var(--ink);
+    padding:6px 0 10px 0;
+  }
+  .view-tab{
+    flex:1;
+    text-align:center;
+    padding:13px 10px;
+    min-height:46px;
+    border-radius:11px;
+    font-family: var(--font-mono);
+    font-size:12px;
+    letter-spacing:0.6px;
+    text-transform:uppercase;
+    cursor:pointer;
+    border:1px solid rgba(201,164,76,0.3);
+    background:transparent;
+    color: var(--text-muted);
+  }
+  .view-tab.active{ background: var(--brass); color:#3A2C08; border-color: var(--brass); font-weight:700; }
+
+  /* Header pace/next-level line */
+  .header-left{ display:flex; flex-direction:column; }
+  .stage-block{ display:flex; flex-direction:column; align-items:flex-end; gap:8px; }
+  .next-level-line{
+    font-family: var(--font-mono);
+    font-size:11px;
+    color: var(--text-muted);
+    text-align:right;
+    max-width:220px;
+    line-height:1.5;
+  }
+  .next-level-line b{ color: var(--sage); }
+
+  /* ---------- Notes / Learning section ---------- */
+  .notes-toolbar{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:20px; }
+  .notes-search{ flex:1; min-width:180px; }
+  .notes-search input{
+    width:100%;
+    background: rgba(255,255,255,0.06);
+    border:1px solid rgba(201,164,76,0.3);
+    color: var(--text-on-ink);
+    border-radius:8px;
+    padding:9px 12px;
+    font-family: var(--font-body);
+    font-size:13px;
+  }
+  .filter-chips{ display:flex; gap:8px; flex-wrap:wrap; }
+  .filter-chip{
+    background:transparent;
+    border:1px solid rgba(201,164,76,0.3);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.4px;
+    padding:7px 13px;
+    border-radius:999px;
+    cursor:pointer;
+  }
+  .filter-chip.active{ background: var(--brass); color:#3A2C08; border-color: var(--brass); font-weight:700; }
+  .btn-add-note{
+    background: var(--sage);
+    color: #17301A;
+    font-family: var(--font-mono);
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:0.5px;
+    border:none;
+    padding:10px 16px;
+    border-radius:8px;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .notes-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(260px,1fr)); gap:16px; }
+  .note-card{
+    background: rgba(237,230,211,0.05);
+    border:1px solid rgba(201,164,76,0.18);
+    border-radius:12px;
+    padding:16px 18px;
+    display:flex; flex-direction:column; gap:8px;
+  }
+  .note-type-tag{
+    font-family: var(--font-mono);
+    font-size:10px;
+    text-transform:uppercase;
+    letter-spacing:0.5px;
+    padding:3px 9px;
+    border-radius:6px;
+    width:fit-content;
+  }
+  .note-type-tag.verb{ background: rgba(201,164,76,0.2); color: var(--brass); }
+  .note-type-tag.grammar{ background: rgba(124,155,121,0.2); color: var(--sage); }
+  .note-type-tag.vocab{ background: rgba(169,68,46,0.25); color: #E0917C; }
+  .note-type-tag.phrase{ background: rgba(159,179,189,0.2); color: var(--text-muted); }
+  .note-title{ font-family: var(--font-display); font-weight:600; font-size:17px; color: var(--paper); }
+  .note-translation{ font-family: var(--font-body); font-style:italic; font-size:13px; color: var(--text-muted); }
+  .note-content{ font-family: var(--font-body); font-size:13px; color: var(--paper); white-space:pre-wrap; line-height:1.55; }
+  .note-tags{ display:flex; flex-wrap:wrap; gap:6px; margin-top:2px; }
+  .note-tag{ font-family: var(--font-mono); font-size:10px; color: var(--brass); background: rgba(201,164,76,0.1); padding:2px 8px; border-radius:5px; }
+  .note-actions{ display:flex; gap:6px; justify-content:flex-end; margin-top:4px; }
+  .notes-empty{ color: var(--text-muted); font-family: var(--font-mono); font-size:13px; text-align:center; padding:50px 0; grid-column:1/-1; }
+  .note-form-grid{ display:flex; flex-direction:column; gap:14px; }
+  .type-select-row{ display:flex; gap:8px; flex-wrap:wrap; }
+  .type-select-btn{
+    flex:1; min-width:80px;
+    background:transparent; border:1px solid rgba(18,36,46,0.25); color: var(--ink);
+    font-family: var(--font-mono); font-size:11px; text-transform:uppercase; letter-spacing:0.4px;
+    padding:9px 8px; border-radius:8px; cursor:pointer;
+  }
+  .type-select-btn.active{ background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+  /* ---------- Full calendar modal ---------- */
+  .cal-header{ display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; gap:10px; flex-wrap:wrap; }
+  .cal-nav-group{ display:flex; align-items:center; gap:8px; }
+  .cal-nav-btn{
+    background:none; border:1px solid rgba(18,36,46,0.25); color: var(--ink);
+    font-family: var(--font-mono); font-size:13px; padding:6px 13px; border-radius:8px; cursor:pointer;
+  }
+  .cal-nav-btn:hover{ background: rgba(18,36,46,0.06); }
+  .cal-month-label{ font-family: var(--font-display); font-weight:600; font-size:19px; min-width:170px; text-align:center; }
+  .cal-grid{ display:grid; grid-template-columns:repeat(7,1fr); gap:5px; }
+  .cal-weekday{ font-family: var(--font-mono); font-size:10px; text-transform:uppercase; color: rgba(18,36,46,0.5); text-align:center; padding-bottom:6px; }
+  .cal-day{
+    aspect-ratio:1; border-radius:8px; border:1px solid rgba(18,36,46,0.12);
+    display:flex; flex-direction:column; justify-content:space-between; padding:6px 7px;
+    cursor:pointer; background: rgba(18,36,46,0.03); font-family: var(--font-mono); transition: transform .1s ease;
+  }
+  .cal-day:hover{ transform: scale(1.04); }
+  .cal-day.empty{ visibility:hidden; cursor:default; }
+  .cal-day.today{ border-color: var(--stamp-red); border-width:2px; }
+  .cal-day.selected{ outline:2px solid var(--brass-dim); outline-offset:1px; }
+  .cal-day-num{ font-size:12px; font-weight:700; color: var(--ink); }
+  .cal-day-hours{ font-size:10px; color: var(--brass-dim); font-weight:700; }
+  .cal-day-panel{ margin-top:22px; border-top:1px solid rgba(18,36,46,0.15); padding-top:18px; }
+  .cal-day-panel h4{ font-family: var(--font-display); margin:0 0 10px 0; font-size:16px; }
+
+  /* ---------- Map view ---------- */
+  .map-wrap{ display:grid; grid-template-columns:1.6fr 1fr; gap:24px; }
+  @media (max-width: 880px){ .map-wrap{ grid-template-columns:1fr; } }
+  .map-svg-card{ background: rgba(237,230,211,0.05); border:1px solid rgba(201,164,76,0.18); border-radius:14px; padding:16px; }
+  .leaflet-map-container{ height:540px; width:100%; border-radius:10px; overflow:hidden; background: var(--ink); }
+  @media (max-width: 880px){ .leaflet-map-container{ height:380px; } }
+  .map-legend{ display:flex; gap:18px; flex-wrap:wrap; margin-top:12px; font-family: var(--font-mono); font-size:11px; color: var(--text-muted); align-items:center; }
+  .map-legend .dot-sample{ width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:6px; vertical-align:middle; }
+  /* Leaflet theme overrides to match app palette */
+  .leaflet-container{ background: var(--ink); font-family: var(--font-body); }
+  .leaflet-control-zoom a{
+    background: var(--ink-soft) !important;
+    color: var(--brass) !important;
+    border-color: rgba(201,164,76,0.35) !important;
+  }
+  .leaflet-control-zoom a:hover{ background: rgba(201,164,76,0.15) !important; }
+  .leaflet-control-attribution{
+    background: rgba(18,36,46,0.75) !important;
+    color: var(--text-muted) !important;
+  }
+  .leaflet-control-attribution a{ color: var(--brass) !important; }
+  .leaflet-tooltip{
+    background: var(--paper) !important;
+    color: var(--ink) !important;
+    border: 1px solid var(--brass) !important;
+    font-family: var(--font-mono) !important;
+    font-size: 11px !important;
+    border-radius: 6px !important;
+  }
+  .leaflet-tooltip-top:before{ border-top-color: var(--brass) !important; }
+  .facts-card{ background: rgba(237,230,211,0.05); border:1px solid rgba(201,164,76,0.18); border-radius:14px; padding:22px; display:flex; flex-direction:column; gap:14px; min-height:220px; }
+  .facts-empty{ color: var(--text-muted); font-family: var(--font-mono); font-size:12px; text-align:center; margin:auto; line-height:1.7; }
+  .fact-item{ background: rgba(255,255,255,0.04); border-radius:10px; padding:12px 14px; }
+  .fact-native{ font-family: var(--font-body); font-size:14.5px; color: var(--paper); margin-bottom:5px; line-height:1.5; }
+  .fact-en{ font-family: var(--font-mono); font-size:11px; color: var(--text-muted); }
+  .facts-country-name{ font-family: var(--font-display); font-weight:700; font-size:21px; color: var(--paper); }
+  .facts-lang-tag{ font-family: var(--font-mono); font-size:11px; color: var(--brass); text-transform:uppercase; letter-spacing:0.4px; }
+  .facts-unlock-btn{
+    background: var(--brass); color:#3A2C08; border:none; border-radius:8px;
+    font-family: var(--font-mono); font-size:11px; text-transform:uppercase; letter-spacing:0.4px;
+    padding:9px 14px; cursor:pointer; margin-top:auto; align-self:flex-start;
+  }
+
+  /* Touch devices (no hover) should always reveal tap-only controls */
+  @media (pointer: coarse){
+    .lang-remove{ opacity:0.55; }
+  }
+
+  /* ---------- Mobile optimizations (phones, e.g. Galaxy ~360-412px wide) ---------- */
+  @media (max-width: 640px){
+    .app{ flex-direction:column; }
+    .sidebar{
+      width:100%;
+      padding:14px 14px 10px 14px;
+      gap:14px;
+      border-right:none;
+      border-bottom:1px solid rgba(201,164,76,0.25);
+    }
+    .brand h1{ font-size:22px; }
+    .lang-list{
+      flex-direction:row;
+      overflow-x:auto;
+      -webkit-overflow-scrolling:touch;
+      flex:none;
+      padding-bottom:6px;
+      scrollbar-width:thin;
+    }
+    .lang-card{ min-width:210px; flex-shrink:0; }
+    /* touch devices have no hover, so always show remove control */
+    .lang-remove{ opacity:0.6; padding:6px 8px; }
+    .add-lang-btn{ padding:14px; min-height:46px; }
+
+    .main{ padding:16px; padding-bottom:calc(16px + env(safe-area-inset-bottom)); }
+    .main-header{ margin-bottom:18px; }
+    .main-header h2{ font-size:26px; }
+    .view-tabs{ margin-bottom:20px; }
+
+    .panels{ grid-template-columns: 1fr; gap:18px; }
+    .chrono-card{ padding:22px 16px; }
+    .chrono-ring-wrap{ width:170px; height:170px; }
+    .chrono-ring-wrap svg{ width:170px; height:170px; }
+    .chrono-buttons{ width:100%; flex-wrap:wrap; }
+    .chrono-buttons .btn{ flex:1; min-width:90px; min-height:44px; }
+
+    .right-col{ gap:16px; }
+    .progress-card, .manual-card, .history-card, .insight-card{ padding:18px 16px; }
+
+    .manual-form{ flex-direction:column; align-items:stretch; }
+    .field{ width:100%; }
+    .field input{ width:100% !important; min-height:44px; font-size:16px; }
+    .btn-add{ width:100%; min-height:46px; margin-top:4px; }
+    .card-header-row{ flex-wrap:wrap; gap:10px; }
+    .btn-repeat, .btn-export{ min-height:38px; }
+
+    .goal-row{ flex-direction:column; align-items:stretch; }
+    .goal-row select, .goal-row input{ width:100%; min-height:44px; }
+
+    .history-row{ flex-wrap:wrap; }
+    .history-row .note{ width:100%; order:4; white-space:normal; }
+    .history-row.editing{ flex-direction:column; align-items:stretch; }
+    .history-row.editing input{ width:100% !important; min-height:42px; }
+
+    .insights-grid{ grid-template-columns:1fr; gap:18px; }
+    .heatmap-cell{ width:10px; height:10px; }
+    .heatmap-grid{ grid-template-rows: repeat(7, 10px); }
+
+    .modal{ width:94vw; padding:22px; }
+    .modal .field input, .modal select{ font-size:16px; min-height:44px; }
+    .modal-tab{ min-height:40px; }
+    .btn-ghost, .modal .btn-add{ min-height:46px; }
+
+    .stage-block{ align-items:flex-start; width:100%; }
+    .next-level-line{ text-align:left; max-width:none; }
+    .notes-toolbar{ flex-direction:column; align-items:stretch; }
+    .filter-chips{ overflow-x:auto; flex-wrap:nowrap; }
+    .btn-add-note{ width:100%; min-height:46px; }
+    .notes-grid{ grid-template-columns:1fr; }
+    .type-select-btn{ min-height:40px; }
+    .cal-day{ padding:4px 5px; }
+    .cal-day-num{ font-size:11px; }
+    .cal-day-hours{ font-size:9px; }
+    .cal-month-label{ font-size:16px; min-width:0; }
+    .map-wrap{ gap:16px; }
+    .map-svg-card, .facts-card{ padding:14px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="sidebar">
+    <div class="brand">
+      <h1>Lingua Log</h1>
+      <span>FSI-Based Time Tracker</span>
+    </div>
+    <div class="lang-list" id="langList"></div>
+    <button class="add-lang-btn" id="openAddLang">+ Add a language</button>
+  </div>
+
+  <div class="main" id="main"></div>
+</div>
+
+<div id="modalRoot"></div>
+
+<script>
+/* ================= FSI reference data ================= */
+/* Hours are the commonly published FSI estimates for an English speaker
+   to reach Professional Working Proficiency (ILR level 3 / General Professional Proficiency). */
+const FSI_LANGUAGES = [
+  // Category I — World Languages (24-30 weeks, ~600-750 class hours)
+  {name:"French", hours:600, category:1},
+  {name:"Spanish", hours:600, category:1},
+  {name:"Italian", hours:600, category:1},
+  {name:"Portuguese", hours:600, category:1},
+  {name:"Romanian", hours:600, category:1},
+  {name:"Swedish", hours:600, category:1},
+  {name:"Norwegian", hours:600, category:1},
+  {name:"Danish", hours:600, category:1},
+  {name:"Dutch", hours:600, category:1},
+  {name:"Afrikaans", hours:600, category:1},
+  // Category II — Hard Languages (36 weeks, ~900 class hours)
+  {name:"German", hours:900, category:2},
+  {name:"Haitian Kreyòl", hours:900, category:2},
+  {name:"Indonesian", hours:900, category:2},
+  {name:"Malay", hours:900, category:2},
+  {name:"Swahili", hours:900, category:2},
+  // Category III — Hard Languages (44 weeks, ~1100 class hours)
+  {name:"Russian", hours:1100, category:3},
+  {name:"Hebrew", hours:1100, category:3},
+  {name:"Hindi", hours:1100, category:3},
+  {name:"Urdu", hours:1100, category:3},
+  {name:"Thai", hours:1100, category:3},
+  {name:"Vietnamese", hours:1100, category:3},
+  {name:"Finnish", hours:1100, category:3},
+  {name:"Turkish", hours:1100, category:3},
+  {name:"Polish", hours:1100, category:3},
+  {name:"Ukrainian", hours:1100, category:3},
+  {name:"Greek", hours:1100, category:3},
+  {name:"Serbian", hours:1100, category:3},
+  {name:"Czech", hours:1100, category:3},
+  {name:"Amharic", hours:1100, category:3},
+  {name:"Mongolian", hours:1100, category:3},
+  {name:"Tagalog", hours:1100, category:3},
+  {name:"Somali", hours:1100, category:3},
+  {name:"Xhosa", hours:1100, category:3},
+  {name:"Zulu", hours:1100, category:3},
+  // Category IV — Super-Hard Languages (88 weeks, ~2200 class hours)
+  {name:"Arabic", hours:2200, category:4},
+  {name:"Mandarin Chinese", hours:2200, category:4},
+  {name:"Cantonese Chinese", hours:2200, category:4},
+  {name:"Japanese", hours:2200, category:4},
+  {name:"Korean", hours:2200, category:4},
+  // Category V — widely-spoken languages not on FSI's official published table.
+  // Hours below are informal estimates (grouped near FSI's hard-language tiers), not FSI figures.
+  {name:"Hausa", hours:1100, category:5},
+  {name:"Yoruba", hours:1100, category:5},
+  {name:"Igbo", hours:1100, category:5},
+  {name:"Wolof", hours:900, category:5},
+  {name:"Lingala", hours:900, category:5},
+  {name:"Twi (Akan)", hours:900, category:5},
+];
+const CATEGORY_LABELS = {
+  1: "Category I · World Languages",
+  2: "Category II · Hard Languages",
+  3: "Category III · Hard Languages",
+  4: "Category IV · Super-Hard Languages",
+  5: "Category V · Est. (not on FSI's table)",
+};
+const MILESTONES = [
+  {key:"beginner", label:"Beginner", frac:0},
+  {key:"basic", label:"Basic", frac:0.25},
+  {key:"conversational", label:"Conversational", frac:0.6},
+  {key:"expert", label:"Expert", frac:1.0},
+];
+
+/* ================= Learning notes reference data ================= */
+const NOTE_TYPES = [
+  {key:"verb", label:"Verb"},
+  {key:"grammar", label:"Grammar"},
+  {key:"vocab", label:"Vocabulary"},
+  {key:"phrase", label:"Phrase"},
+];
+function noteTypeLabel(key){ const t = NOTE_TYPES.find(n=>n.key===key); return t ? t.label : key; }
+
+/* ================= Language -> country -> in-language facts ================= */
+const LANGUAGE_COUNTRIES = {
+  "French": [
+    {name:"France", code:"FR", lat:46.6, lon:2.2, facts:[{native:"Paris est la capitale de la France.", en:"Paris is the capital of France."},{native:"La Tour Eiffel se trouve à Paris.", en:"The Eiffel Tower is located in Paris."}]},
+    {name:"Senegal", code:"SN", lat:14.5, lon:-14.5, facts:[{native:"Dakar est la capitale du Sénégal.", en:"Dakar is the capital of Senegal."},{native:"Le français est une langue officielle du Sénégal.", en:"French is an official language of Senegal."}]},
+  ],
+  "Spanish": [
+    {name:"Spain", code:"ES", lat:40.4, lon:-3.7, facts:[{native:"Madrid es la capital de España.", en:"Madrid is the capital of Spain."},{native:"España es famosa por el flamenco.", en:"Spain is famous for flamenco."}]},
+    {name:"Mexico", code:"MX", lat:23.6, lon:-102.5, facts:[{native:"Ciudad de México es la capital de México.", en:"Mexico City is the capital of Mexico."},{native:"México tiene ruinas mayas y aztecas.", en:"Mexico has Mayan and Aztec ruins."}]},
+  ],
+  "Italian": [{name:"Italy", code:"IT", lat:41.9, lon:12.6, facts:[{native:"Roma è la capitale d'Italia.", en:"Rome is the capital of Italy."},{native:"L'Italia è famosa per la sua cucina.", en:"Italy is famous for its cuisine."}]}],
+  "Portuguese": [
+    {name:"Portugal", code:"PT", lat:39.4, lon:-8.2, facts:[{native:"Lisboa é a capital de Portugal.", en:"Lisbon is the capital of Portugal."}]},
+    {name:"Brazil", code:"BR", lat:-14.2, lon:-51.9, facts:[{native:"Brasília é a capital do Brasil.", en:"Brasília is the capital of Brazil."},{native:"O Brasil é o maior país da América do Sul.", en:"Brazil is the largest country in South America."}]},
+  ],
+  "Romanian": [{name:"Romania", code:"RO", lat:45.9, lon:24.9, facts:[{native:"București este capitala României.", en:"Bucharest is the capital of Romania."}]}],
+  "Swedish": [{name:"Sweden", code:"SE", lat:60.1, lon:18.6, facts:[{native:"Stockholm är Sveriges huvudstad.", en:"Stockholm is Sweden's capital."}]}],
+  "Norwegian": [{name:"Norway", code:"NO", lat:60.5, lon:8.5, facts:[{native:"Oslo er hovedstaden i Norge.", en:"Oslo is the capital of Norway."}]}],
+  "Danish": [{name:"Denmark", code:"DK", lat:56.3, lon:9.5, facts:[{native:"København er Danmarks hovedstad.", en:"Copenhagen is Denmark's capital."}]}],
+  "Dutch": [
+    {name:"Netherlands", code:"NL", lat:52.1, lon:5.3, facts:[{native:"Amsterdam is de hoofdstad van Nederland.", en:"Amsterdam is the capital of the Netherlands."}]},
+    {name:"Belgium", code:"BE", lat:50.5, lon:4.5, facts:[{native:"Brussel is de hoofdstad van België.", en:"Brussels is the capital of Belgium."}]},
+  ],
+  "Afrikaans": [{name:"South Africa", code:"ZA", lat:-30.6, lon:22.9, facts:[{native:"Pretoria is een van die hoofstede van Suid-Afrika.", en:"Pretoria is one of the capitals of South Africa."}]}],
+  "German": [
+    {name:"Germany", code:"DE", lat:51.2, lon:10.5, facts:[{native:"Berlin ist die Hauptstadt von Deutschland.", en:"Berlin is the capital of Germany."}]},
+    {name:"Austria", code:"AT", lat:47.5, lon:14.6, facts:[{native:"Wien ist die Hauptstadt von Österreich.", en:"Vienna is the capital of Austria."}]},
+    {name:"Switzerland", code:"CH", lat:46.8, lon:8.2, facts:[{native:"Bern ist die Hauptstadt der Schweiz.", en:"Bern is the capital of Switzerland."}]},
+  ],
+  "Haitian Kreyòl": [{name:"Haiti", code:"HT", lat:19.0, lon:-72.3, facts:[{native:"Port-o-Prens se kapital Ayiti.", en:"Port-au-Prince is the capital of Haiti."},{native:"Kreyòl ak franse se de lang ofisyèl Ayiti.", en:"Kreyòl and French are Haiti's two official languages."}]}],
+  "Indonesian": [{name:"Indonesia", code:"ID", lat:-0.8, lon:113.9, facts:[{native:"Jakarta adalah ibu kota Indonesia.", en:"Jakarta is the capital of Indonesia."}]}],
+  "Malay": [{name:"Malaysia", code:"MY", lat:4.2, lon:101.9, facts:[{native:"Kuala Lumpur ialah ibu negara Malaysia.", en:"Kuala Lumpur is the capital of Malaysia."}]}],
+  "Swahili": [
+    {name:"Tanzania", code:"TZ", lat:-6.4, lon:34.9, facts:[{native:"Dodoma ni mji mkuu wa Tanzania.", en:"Dodoma is the capital of Tanzania."}]},
+    {name:"Kenya", code:"KE", lat:-0.0, lon:37.9, facts:[{native:"Nairobi ni mji mkuu wa Kenya.", en:"Nairobi is the capital of Kenya."}]},
+  ],
+  "Somali": [{name:"Somalia", code:"SO", lat:5.15, lon:46.2, facts:[{native:"Muqdisho waa caasimadda Soomaaliya.", en:"Mogadishu is the capital of Somalia."},{native:"Soomaaliya waxay ku taal Geeska Afrika.", en:"Somalia is located in the Horn of Africa."}]}],
+  "Xhosa": [{name:"South Africa (Eastern Cape)", code:"ZA-XH", lat:-32.3, lon:26.4, facts:[{native:"IPitoli likomkhulu laseMzantsi Afrika.", en:"Pretoria is one of the capitals of South Africa."},{native:"IsiXhosa sithethwa kakhulu kwiphondo leMpuma Koloni.", en:"Xhosa is spoken widely in the Eastern Cape province."}]}],
+  "Zulu": [{name:"South Africa (KwaZulu-Natal)", code:"ZA-ZU", lat:-28.5, lon:30.9, facts:[{native:"IPitoli yinhloko-dolobha yaseNingizimu Afrika.", en:"Pretoria is a capital city of South Africa."},{native:"IsiZulu sikhulunywa kakhulu KwaZulu-Natal.", en:"Zulu is spoken widely in KwaZulu-Natal."}]}],
+  "Hausa": [{name:"Nigeria (Kano)", code:"NG-HA", lat:11.9, lon:8.5, facts:[{native:"Abuja ita ce babban birnin Najeriya.", en:"Abuja is the capital city of Nigeria."},{native:"Ana yawan magana da Hausa a arewacin Najeriya.", en:"Hausa is widely spoken in northern Nigeria."}]}],
+  "Yoruba": [{name:"Nigeria (Lagos)", code:"NG-YO", lat:6.5, lon:3.4, facts:[{native:"Abuja ni olú-ìlú Nàìjíríà.", en:"Abuja is the capital city of Nigeria."},{native:"A ń sọ èdè Yorùbá ní ìwọ̀ oòrùn Nàìjíríà.", en:"Yoruba is spoken in western Nigeria."}]}],
+  "Igbo": [{name:"Nigeria (Enugu)", code:"NG-IG", lat:6.44, lon:7.5, facts:[{native:"Abuja bụ isi obodo Naịjịrịa.", en:"Abuja is the capital city of Nigeria."},{native:"A na-asụ Igbo n'ebe ọwụwa anyanwụ Naịjịrịa.", en:"Igbo is spoken in eastern Nigeria."}]}],
+  "Wolof": [{name:"Senegal (Dakar)", code:"SN-WO", lat:14.7, lon:-17.4, facts:[{native:"Dakaar mooy prefekt bu mag ci Senegaal.", en:"Dakar is a major city in Senegal."},{native:"Wolof mooy lakk buñu gën a wax ci Senegaal.", en:"Wolof is the most widely spoken language in Senegal."}]}],
+  "Lingala": [{name:"DR Congo (Kinshasa)", code:"CD", lat:-4.04, lon:21.76, facts:[{native:"Kinshasa ezali mboka-mokonzi ya Kongo.", en:"Kinshasa is the capital city of Congo."},{native:"Lingala elobamaka mingi na Kinshasa.", en:"Lingala is widely spoken in Kinshasa."}]}],
+  "Twi (Akan)": [{name:"Ghana (Kumasi)", code:"GH-TW", lat:6.7, lon:-1.6, facts:[{native:"Accra yɛ Ghana ahenkuro.", en:"Accra is Ghana's capital."},{native:"Wɔka Twi kɛse wɔ Ghana mfimfini.", en:"Twi is widely spoken in central Ghana."}]}],
+  "Russian": [{name:"Russia", code:"RU", lat:61.5, lon:105.3, facts:[{native:"Москва — столица России.", en:"Moscow is the capital of Russia."}]}],
+  "Hebrew": [{name:"Israel", code:"IL", lat:31.0, lon:34.8, facts:[{native:"ירושלים היא בירת ישראל.", en:"Jerusalem is the capital of Israel."}]}],
+  "Hindi": [{name:"India", code:"IN", lat:20.6, lon:78.9, facts:[{native:"नई दिल्ली भारत की राजधानी है।", en:"New Delhi is the capital of India."}]}],
+  "Urdu": [{name:"Pakistan", code:"PK", lat:30.4, lon:69.3, facts:[{native:"اسلام آباد پاکستان کا دارالحکومت ہے۔", en:"Islamabad is the capital of Pakistan."}]}],
+  "Thai": [{name:"Thailand", code:"TH", lat:15.9, lon:100.99, facts:[{native:"กรุงเทพมหานครเป็นเมืองหลวงของประเทศไทย", en:"Bangkok is the capital of Thailand."}]}],
+  "Vietnamese": [{name:"Vietnam", code:"VN", lat:14.06, lon:108.3, facts:[{native:"Hà Nội là thủ đô của Việt Nam.", en:"Hanoi is the capital of Vietnam."}]}],
+  "Finnish": [{name:"Finland", code:"FI", lat:61.9, lon:25.7, facts:[{native:"Helsinki on Suomen pääkaupunki.", en:"Helsinki is the capital of Finland."}]}],
+  "Turkish": [{name:"Turkey", code:"TR", lat:38.9, lon:35.2, facts:[{native:"Ankara, Türkiye'nin başkentidir.", en:"Ankara is the capital of Turkey."}]}],
+  "Polish": [{name:"Poland", code:"PL", lat:51.9, lon:19.1, facts:[{native:"Warszawa jest stolicą Polski.", en:"Warsaw is the capital of Poland."}]}],
+  "Ukrainian": [{name:"Ukraine", code:"UA", lat:48.4, lon:31.2, facts:[{native:"Київ — столиця України.", en:"Kyiv is the capital of Ukraine."}]}],
+  "Greek": [{name:"Greece", code:"GR", lat:39.1, lon:21.8, facts:[{native:"Η Αθήνα είναι η πρωτεύουσα της Ελλάδας.", en:"Athens is the capital of Greece."}]}],
+  "Serbian": [{name:"Serbia", code:"RS", lat:44.0, lon:21.0, facts:[{native:"Београд је главни град Србије.", en:"Belgrade is the capital of Serbia."}]}],
+  "Czech": [{name:"Czechia", code:"CZ", lat:49.8, lon:15.5, facts:[{native:"Praha je hlavní město České republiky.", en:"Prague is the capital of Czechia."}]}],
+  "Amharic": [{name:"Ethiopia", code:"ET", lat:9.1, lon:40.5, facts:[{native:"አዲስ አበባ የኢትዮጵያ ዋና ከተማ ናት።", en:"Addis Ababa is the capital of Ethiopia."}]}],
+  "Mongolian": [{name:"Mongolia", code:"MN", lat:46.9, lon:103.8, facts:[{native:"Улаанбаатар бол Монгол улсын нийслэл юм.", en:"Ulaanbaatar is the capital of Mongolia."}]}],
+  "Tagalog": [{name:"Philippines", code:"PH", lat:12.9, lon:121.8, facts:[{native:"Ang Maynila ay kabiserang lungsod ng Pilipinas.", en:"Manila is the capital of the Philippines."}]}],
+  "Arabic": [
+    {name:"Egypt", code:"EG", lat:26.8, lon:30.8, facts:[{native:"القاهرة هي عاصمة مصر.", en:"Cairo is the capital of Egypt."}]},
+    {name:"Saudi Arabia", code:"SA", lat:23.9, lon:45.1, facts:[{native:"الرياض هي عاصمة المملكة العربية السعودية.", en:"Riyadh is the capital of Saudi Arabia."}]},
+    {name:"Morocco", code:"MA", lat:31.8, lon:-7.1, facts:[{native:"الرباط هي عاصمة المغرب.", en:"Rabat is the capital of Morocco."}]},
+  ],
+  "Mandarin Chinese": [
+    {name:"China", code:"CN", lat:35.9, lon:104.2, facts:[{native:"北京是中国的首都。", en:"Beijing is the capital of China."}]},
+    {name:"Taiwan", code:"TW", lat:23.7, lon:121.0, facts:[{native:"台北是台湾最大的城市。", en:"Taipei is Taiwan's largest city."}]},
+  ],
+  "Cantonese Chinese": [{name:"Hong Kong", code:"HK", lat:22.3, lon:114.2, facts:[{native:"香港係中國嘅一個特別行政區。", en:"Hong Kong is a special administrative region of China."}]}],
+  "Japanese": [{name:"Japan", code:"JP", lat:36.2, lon:138.3, facts:[{native:"東京は日本の首都です。", en:"Tokyo is the capital of Japan."}]}],
+  "Korean": [{name:"South Korea", code:"KR", lat:35.9, lon:127.8, facts:[{native:"서울은 대한민국의 수도입니다.", en:"Seoul is the capital of South Korea."}]}],
+};
+function getAllMapCountries(){
+  const list = [];
+  Object.entries(LANGUAGE_COUNTRIES).forEach(([lang, countries])=>{
+    countries.forEach(c=> list.push(Object.assign({}, c, {language:lang})));
+  });
+  return list;
+}
+
+/* ================= State ================= */
+let languages = [];
+let logs = [];
+let learningNotes = [];
+let selectedLangId = null;
+let timer = { running:false, languageId:null, startTime:null, accumulated:0 };
+let timerInterval = null;
+let addLangTab = "preset";
+let editingLogId = null;
+let chartMode = "weekly"; // 'weekly' | 'monthly'
+let editingGoal = false;
+let activeView = "log"; // 'log' | 'insights' | 'notes' | 'map'
+let dayModalDate = null;
+let noteSearchQuery = "";
+let noteTypeFilter = "all";
+let editingNoteId = null;
+let calYear = new Date().getFullYear();
+let calMonth = new Date().getMonth();
+let calSelectedDate = null;
+let mapSelectedCountryCode = null;
+
+/* ================= Storage helpers (localStorage-backed) ================= */
+const LS_PREFIX = 'lingualog:';
+async function loadState(){
+  try{
+    const l = localStorage.getItem(LS_PREFIX+'languages');
+    languages = l ? JSON.parse(l) : [];
+  }catch(e){ languages = []; }
+  try{
+    const lg = localStorage.getItem(LS_PREFIX+'logs');
+    logs = lg ? JSON.parse(lg) : [];
+  }catch(e){ logs = []; }
+  try{
+    const n = localStorage.getItem(LS_PREFIX+'learning-notes');
+    learningNotes = n ? JSON.parse(n) : [];
+  }catch(e){ learningNotes = []; }
+  try{
+    const t = localStorage.getItem(LS_PREFIX+'timer-state');
+    if(t){
+      const parsed = JSON.parse(t);
+      if(parsed && parsed.running) timer = parsed;
+    }
+  }catch(e){ /* no active timer */ }
+  if(languages.length && !selectedLangId) selectedLangId = languages[0].id;
+}
+async function saveLanguages(){
+  try{ localStorage.setItem(LS_PREFIX+'languages', JSON.stringify(languages)); }catch(e){ console.error('save languages failed', e); }
+}
+async function saveLogs(){
+  try{ localStorage.setItem(LS_PREFIX+'logs', JSON.stringify(logs)); }catch(e){ console.error('save logs failed', e); }
+}
+async function saveLearningNotes(){
+  try{ localStorage.setItem(LS_PREFIX+'learning-notes', JSON.stringify(learningNotes)); }catch(e){ console.error('save notes failed', e); }
+}
+async function saveTimerState(){
+  try{ localStorage.setItem(LS_PREFIX+'timer-state', JSON.stringify(timer)); }catch(e){ console.error('save timer failed', e); }
+}
+async function clearTimerState(){
+  timer = { running:false, languageId:null, startTime:null, accumulated:0 };
+  try{ localStorage.removeItem(LS_PREFIX+'timer-state'); }catch(e){ /* ignore */ }
+}
+
+/* ================= Utils ================= */
+function uid(){ return 'id_' + Math.random().toString(36).slice(2,10) + Date.now().toString(36); }
+function fmtHMS(totalSeconds){
+  const s = Math.floor(totalSeconds);
+  const h = String(Math.floor(s/3600)).padStart(2,'0');
+  const m = String(Math.floor((s%3600)/60)).padStart(2,'0');
+  const sec = String(s%60).padStart(2,'0');
+  return `${h}:${m}:${sec}`;
+}
+function fmtDuration(totalSeconds){
+  const hrs = totalSeconds/3600;
+  if(hrs < 1) return Math.round(totalSeconds/60) + "m";
+  return hrs.toFixed(1) + "h";
+}
+function langLoggedSeconds(langId){
+  return logs.filter(l=>l.languageId===langId).reduce((sum,l)=>sum+l.seconds,0);
+}
+function currentStage(fracComplete){
+  let stage = MILESTONES[0];
+  for(const m of MILESTONES){ if(fracComplete >= m.frac) stage = m; }
+  return stage;
+}
+function initials(name){
+  return name.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+}
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function startOfWeek(d){
+  const date = new Date(d);
+  date.setHours(0,0,0,0);
+  const day = date.getDay(); // 0=Sun
+  const diff = (day===0 ? -6 : 1-day); // move to Monday
+  date.setDate(date.getDate()+diff);
+  return date;
+}
+function dateOnly(d){ const x=new Date(d); x.setHours(0,0,0,0); return x; }
+
+function goalProgress(lang){
+  if(!lang.goal || !lang.goal.hours) return null;
+  if(lang.goal.type === 'daily'){
+    const sec = logs.filter(l=>l.languageId===lang.id && l.date===todayStr()).reduce((s,l)=>s+l.seconds,0);
+    return { logged: sec/3600, target: lang.goal.hours, label: 'today' };
+  } else {
+    const weekStart = startOfWeek(new Date());
+    const sec = logs.filter(l=>l.languageId===lang.id && dateOnly(l.date) >= weekStart).reduce((s,l)=>s+l.seconds,0);
+    return { logged: sec/3600, target: lang.goal.hours, label: 'this week' };
+  }
+}
+
+function estimatePaceHoursPerDay(langId){
+  const langLogs = logs.filter(l=>l.languageId===langId);
+  if(langLogs.length===0) return null;
+  const dates = langLogs.map(l=>dateOnly(l.date).getTime()).sort((a,b)=>a-b);
+  const firstLogDate = new Date(dates[0]);
+  const today = dateOnly(new Date());
+  const windowStart = new Date(Math.max(firstLogDate.getTime(), today.getTime() - 29*86400000));
+  const windowSec = langLogs.filter(l=>dateOnly(l.date) >= windowStart).reduce((s,l)=>s+l.seconds,0);
+  const daysSpan = Math.max(1, Math.round((today-windowStart)/86400000)+1);
+  return (windowSec/3600)/daysSpan;
+}
+
+function estimateFinish(lang, loggedSec){
+  const remainingHours = lang.hours - loggedSec/3600;
+  if(remainingHours<=0) return { done:true };
+  const pace = estimatePaceHoursPerDay(lang.id);
+  if(!pace || pace<=0) return { done:false, pace:0 };
+  const daysNeeded = remainingHours/pace;
+  const finishDate = new Date(Date.now() + daysNeeded*86400000);
+  return { done:false, pace, finishDate, daysNeeded };
+}
+
+function nextLevelSummary(lang, loggedSec){
+  const totalSec = lang.hours*3600;
+  const frac = Math.min(1, loggedSec/totalSec);
+  const next = MILESTONES.find(m=>m.frac > frac);
+  if(!next){
+    return `<span>🎓 You've hit <b>Expert</b> — the top FSI benchmark.</span>`;
+  }
+  const hoursNeeded = Math.max(0, next.frac*lang.hours - loggedSec/3600);
+  const pace = estimatePaceHoursPerDay(lang.id);
+  if(!pace || pace<=0){
+    return `<span>Next level: <b>${next.label}</b> · ${hoursNeeded.toFixed(1)}h to go</span>`;
+  }
+  const daysNeeded = hoursNeeded/pace;
+  const finishDate = new Date(Date.now()+daysNeeded*86400000);
+  const dateStr = finishDate.toLocaleDateString('en-US',{month:'short', day:'numeric'});
+  return `<span>Next level: <b>${next.label}</b> · ${hoursNeeded.toFixed(1)}h to go · ~${dateStr} at current pace</span>`;
+}
+
+function buildHeatmapCells(langId, weeks=15){
+  const today = dateOnly(new Date());
+  const start = new Date(today);
+  start.setDate(start.getDate() - (weeks*7 - 1));
+  start.setDate(start.getDate() - start.getDay()); // back to Sunday
+  const cells = [];
+  let max = 0;
+  let cur = new Date(start);
+  while(cur <= today){
+    const dstr = cur.toISOString().slice(0,10);
+    const sec = logs.filter(l=>l.languageId===langId && l.date===dstr).reduce((s,l)=>s+l.seconds,0);
+    if(sec>max) max = sec;
+    cells.push({ date:dstr, seconds:sec });
+    cur = new Date(cur.getTime()+86400000);
+  }
+  return { cells, max };
+}
+function heatmapLevel(sec, max){
+  if(sec<=0 || max<=0) return 0;
+  const ratio = sec/max;
+  if(ratio>0.75) return 4;
+  if(ratio>0.5) return 3;
+  if(ratio>0.25) return 2;
+  return 1;
+}
+const HEATMAP_COLORS = ['rgba(255,255,255,0.06)', 'rgba(124,155,121,0.35)', 'rgba(124,155,121,0.6)', 'rgba(201,164,76,0.75)', 'rgba(201,164,76,1)'];
+
+function buildChartData(langId, mode){
+  const data = [];
+  if(mode==='weekly'){
+    const thisWeekStart = startOfWeek(new Date());
+    for(let i=11;i>=0;i--){
+      const ws = new Date(thisWeekStart); ws.setDate(ws.getDate() - i*7);
+      const we = new Date(ws); we.setDate(we.getDate()+7);
+      const sec = logs.filter(l=>l.languageId===langId && dateOnly(l.date)>=ws && dateOnly(l.date)<we).reduce((s,l)=>s+l.seconds,0);
+      data.push({ label: `${ws.getMonth()+1}/${ws.getDate()}`, hours: sec/3600 });
+    }
+  } else {
+    const today = new Date();
+    for(let i=5;i>=0;i--){
+      const d = new Date(today.getFullYear(), today.getMonth()-i, 1);
+      const monthKey = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+      const sec = logs.filter(l=>l.languageId===langId && l.date.slice(0,7)===monthKey).reduce((s,l)=>s+l.seconds,0);
+      data.push({ label: d.toLocaleString('en-US',{month:'short'}), hours: sec/3600 });
+    }
+  }
+  return data;
+}
+
+function exportCSV(lang){
+  const langLogs = logs.filter(l=>l.languageId===lang.id).sort((a,b)=>a.date.localeCompare(b.date));
+  const rows = [['date','hours','minutes','note']];
+  langLogs.forEach(l=>{
+    const h = Math.floor(l.seconds/3600);
+    const m = Math.round((l.seconds%3600)/60);
+    rows.push([l.date, h, m, (l.note||'').replace(/"/g,'""')]);
+  });
+  const csv = rows.map(r=>r.map(v=>`"${v}"`).join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${lang.name.toLowerCase().replace(/\s+/g,'-')}-log.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ================= Rendering ================= */
+function render(){
+  renderSidebar();
+  renderMain();
+}
+
+function renderSidebar(){
+  const list = document.getElementById('langList');
+  if(languages.length===0){
+    list.innerHTML = `<div class="empty-note">No languages yet.<br>Add one below to start tracking, using FSI's estimated hours to reach professional working proficiency.</div>`;
+    return;
+  }
+  list.innerHTML = languages.map(lang=>{
+    const loggedSec = langLoggedSeconds(lang.id);
+    const totalSec = lang.hours*3600;
+    const pct = Math.min(100, (loggedSec/totalSec)*100);
+    return `
+      <div class="lang-card ${lang.id===selectedLangId?'active':''}" data-id="${lang.id}">
+        <div class="stamp">${initials(lang.name)}</div>
+        <div class="lang-meta">
+          <div class="name">${escapeHtml(lang.name)}</div>
+          <div class="sub">${pct.toFixed(0)}% · ${fmtDuration(loggedSec)} / ${lang.hours}h</div>
+        </div>
+        <button class="lang-remove" data-remove="${lang.id}" title="Remove language">✕</button>
+      </div>`;
+  }).join('');
+
+  list.querySelectorAll('.lang-card').forEach(card=>{
+    card.addEventListener('click', (e)=>{
+      if(e.target.closest('.lang-remove')) return;
+      selectedLangId = card.dataset.id;
+      editingLogId = null;
+      editingGoal = false;
+      render();
+    });
+  });
+  list.querySelectorAll('.lang-remove').forEach(btn=>{
+    btn.addEventListener('click', async (e)=>{
+      e.stopPropagation();
+      const id = btn.dataset.remove;
+      const lang = languages.find(l=>l.id===id);
+      if(!confirm(`Remove "${lang.name}" and all its logged time? This can't be undone.`)) return;
+      languages = languages.filter(l=>l.id!==id);
+      logs = logs.filter(l=>l.languageId!==id);
+      if(timer.languageId===id) await clearTimerState();
+      if(selectedLangId===id) selectedLangId = languages.length ? languages[0].id : null;
+      await saveLanguages(); await saveLogs();
+      render();
+    });
+  });
+}
+
+function renderGoalSection(lang){
+  if(editingGoal){
+    const gt = lang.goal ? lang.goal.type : 'weekly';
+    const gh = lang.goal ? lang.goal.hours : '';
+    return `
+      <div class="goal-row">
+        <select id="goalType">
+          <option value="daily" ${gt==='daily'?'selected':''}>Daily goal</option>
+          <option value="weekly" ${gt==='weekly'?'selected':''}>Weekly goal</option>
+        </select>
+        <input type="number" id="goalHours" min="0" step="0.5" value="${gh}" placeholder="hours" style="width:80px"/>
+        <button class="btn-repeat" id="btnSaveGoal">Save</button>
+        <button class="btn-repeat" id="btnCancelGoal">Cancel</button>
+      </div>`;
+  }
+  const gp = goalProgress(lang);
+  if(!gp){
+    return `<div class="goal-row">
+      <span class="goal-summary">No goal set yet.</span>
+      <button class="btn-repeat" id="btnEditGoal">+ Set a goal</button>
+    </div>`;
+  }
+  const pct = Math.min(100, (gp.logged/gp.target)*100);
+  return `<div class="goal-row" style="flex-direction:column; align-items:stretch;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span class="goal-summary"><b>${gp.logged.toFixed(1)}h</b> / ${gp.target}h ${gp.label}</span>
+      <button class="btn-repeat" id="btnEditGoal">Edit goal</button>
+    </div>
+    <div class="goal-bar"><div class="goal-bar-fill" style="width:${pct}%"></div></div>
+  </div>`;
+}
+
+function renderPaceNote(lang, loggedSec){
+  const est = estimateFinish(lang, loggedSec);
+  if(est.done){
+    return `<div class="pace-note">🎉 You've reached your <b>${lang.hours}h</b> Expert target.</div>`;
+  }
+  if(!est.pace){
+    return `<div class="pace-note">Log a few sessions to see your pace and an estimated finish date.</div>`;
+  }
+  const dateStr = est.finishDate.toLocaleDateString('en-US',{year:'numeric', month:'long', day:'numeric'});
+  return `<div class="pace-note">At your recent pace of <b>${est.pace.toFixed(1)}h/day</b>, you're on track to reach <b>Expert</b> around <b>${dateStr}</b>.</div>`;
+}
+
+function renderTodaySummary(lang, langLogs){
+  const t = todayStr();
+  const todayLogs = langLogs.filter(l=>l.date===t);
+  if(todayLogs.length===0){
+    return `<div class="today-summary">No sessions logged today yet.</div>`;
+  }
+  const sec = todayLogs.reduce((s,l)=>s+l.seconds,0);
+  return `<div class="today-summary">Today: <b>${fmtDuration(sec)}</b> across ${todayLogs.length} session${todayLogs.length>1?'s':''}</div>`;
+}
+
+function renderHistoryRow(l){
+  return `
+    <div class="history-row">
+      <span class="date">${l.date}</span>
+      <span class="dur">${fmtDuration(l.seconds)}</span>
+      <span class="note">${escapeHtml(l.note||'—')}</span>
+      <button class="icon-btn edit" data-edit="${l.id}" title="Edit entry">✎</button>
+      <button class="icon-btn del" data-del="${l.id}" title="Delete entry">✕</button>
+    </div>`;
+}
+function renderEditRow(l){
+  const h = Math.floor(l.seconds/3600);
+  const m = Math.round((l.seconds%3600)/60);
+  return `
+    <div class="history-row editing" data-editing-row="${l.id}">
+      <input type="date" class="edit-date" value="${l.date}"/>
+      <input type="number" class="edit-hours" min="0" value="${h}"/>
+      <span class="unit">h</span>
+      <input type="number" class="edit-minutes" min="0" max="59" value="${m}"/>
+      <span class="unit">m</span>
+      <input type="text" class="edit-note grow" value="${escapeAttr(l.note||'')}" placeholder="note" style="flex:1;min-width:100px"/>
+      <button class="icon-btn save" data-save="${l.id}" title="Save">✓</button>
+      <button class="icon-btn cancel" data-cancel="1" title="Cancel">✕</button>
+    </div>`;
+}
+
+function renderHeatmap(lang, opts){
+  const weeks = (opts && opts.weeks) || 15;
+  const cellSize = (opts && opts.cellSize) || 12;
+  const { cells, max } = buildHeatmapCells(lang.id, weeks);
+  const grid = cells.map(c=>{
+    const level = heatmapLevel(c.seconds, max);
+    const hrs = (c.seconds/3600).toFixed(1);
+    return `<div class="heatmap-cell heatmap-cell-clickable" style="background:${HEATMAP_COLORS[level]}; width:${cellSize}px; height:${cellSize}px;" title="${c.date}: ${hrs}h — tap to view/add" data-date="${c.date}" tabindex="0" role="button" aria-label="${c.date}, ${hrs} hours logged"></div>`;
+  }).join('');
+  return `
+    <div class="heatmap-wrap">
+      <div class="heatmap-grid" style="grid-template-rows: repeat(7, ${cellSize}px);">${grid}</div>
+    </div>
+    <div class="heatmap-legend">
+      Less
+      ${HEATMAP_COLORS.map(c=>`<div class="heatmap-cell" style="background:${c}"></div>`).join('')}
+      More
+    </div>`;
+}
+function wireHeatmapCells(container){
+  const lang = languages.find(l=>l.id===selectedLangId);
+  container.querySelectorAll('[data-date]').forEach(cell=>{
+    cell.addEventListener('click', ()=>openFullCalendarModal(lang, cell.dataset.date));
+    cell.addEventListener('keydown', (e)=>{
+      if(e.key==='Enter' || e.key===' '){ e.preventDefault(); openFullCalendarModal(lang, cell.dataset.date); }
+    });
+  });
+}
+
+function renderChart(lang){
+  const data = buildChartData(lang.id, chartMode);
+  const max = Math.max(0.1, ...data.map(d=>d.hours));
+  if(data.every(d=>d.hours===0)){
+    return `<div class="chart-bars">${data.map(d=>`
+      <div class="chart-bar-wrap">
+        <div class="chart-bar" style="height:2px"></div>
+        <span class="chart-bar-label">${d.label}</span>
+      </div>`).join('')}</div>
+      <div class="chart-empty" style="margin-top:8px;">No time logged in this window yet.</div>`;
+  }
+  return `<div class="chart-bars">
+    ${data.map(d=>`
+      <div class="chart-bar-wrap" title="${d.label}: ${d.hours.toFixed(1)}h">
+        <div class="chart-bar" style="height:${Math.max(2,(d.hours/max)*100)}%"></div>
+        <span class="chart-bar-label">${d.label}</span>
+      </div>`).join('')}
+  </div>`;
+}
+
+function renderMain(){
+  const main = document.getElementById('main');
+  if(!selectedLangId || !languages.find(l=>l.id===selectedLangId)){
+    main.innerHTML = `<div class="placeholder">
+      <h2>Welcome to Lingua Log</h2>
+      <p>Add a language on the left to begin tracking your progress toward FSI proficiency benchmarks.</p>
+    </div>`;
+    return;
+  }
+  const lang = languages.find(l=>l.id===selectedLangId);
+  const loggedSec = langLoggedSeconds(lang.id);
+  const totalSec = lang.hours*3600;
+  const frac = Math.min(1, loggedSec/totalSec);
+  const stage = currentStage(frac);
+  const isTimerForThis = timer.running && timer.languageId===lang.id;
+  const liveElapsed = isTimerForThis ? (timer.accumulated + (Date.now()-timer.startTime)/1000) : timer.languageId===lang.id ? timer.accumulated : 0;
+
+  const catLabel = lang.category ? CATEGORY_LABELS[lang.category] : "Custom target";
+
+  const langLogs = logs.filter(l=>l.languageId===lang.id).sort((a,b)=> b.date.localeCompare(a.date) || b.createdAt-a.createdAt);
+
+  main.innerHTML = `
+    <div class="main-header">
+      <div class="header-left">
+        <h2>${escapeHtml(lang.name)}</h2>
+        <div class="cat-tag">${catLabel} · Target ${lang.hours}h</div>
+      </div>
+      <div class="stage-block">
+        <div class="stage-badge">Current stage: ${stage.label}</div>
+        <div class="next-level-line">${nextLevelSummary(lang, loggedSec)}</div>
+      </div>
+    </div>
+
+    <div class="view-tabs">
+      <button class="view-tab ${activeView==='log'?'active':''}" data-view="log">Log</button>
+      <button class="view-tab ${activeView==='insights'?'active':''}" data-view="insights">Insights</button>
+      <button class="view-tab ${activeView==='notes'?'active':''}" data-view="notes">Notes</button>
+      <button class="view-tab ${activeView==='map'?'active':''}" data-view="map">Map</button>
+    </div>
+
+    ${activeView==='log' ? `
+    <div class="panels">
+      <div class="chrono-card">
+        <div class="chrono-ring-wrap">
+          <svg width="200" height="200" viewBox="0 0 200 200">
+            <circle cx="100" cy="100" r="88" fill="none" stroke="rgba(18,36,46,0.12)" stroke-width="14"/>
+            <circle id="ringProgress" cx="100" cy="100" r="88" fill="none" stroke="#A9442E" stroke-width="14"
+              stroke-linecap="round" stroke-dasharray="${2*Math.PI*88}" stroke-dashoffset="${2*Math.PI*88}"/>
+          </svg>
+          <div class="chrono-time" id="chronoTime">${fmtHMS(liveElapsed)}</div>
+        </div>
+        <div class="chrono-buttons">
+          <button class="btn btn-start" id="btnStart" ${isTimerForThis?'disabled':''}>${timer.languageId===lang.id && timer.accumulated>0 && !timer.running ? 'Resume' : 'Start'}</button>
+          <button class="btn btn-pause" id="btnPause" ${!isTimerForThis?'disabled':''}>Pause</button>
+          <button class="btn btn-stop" id="btnStop" ${!(timer.languageId===lang.id && (timer.running||timer.accumulated>0))?'disabled':''}>Stop &amp; Log</button>
+        </div>
+        <div class="chrono-note">
+          <input type="text" id="sessionNote" placeholder="What did you study? (optional)" value="${timer.languageId===lang.id ? escapeAttr(timer.note||'') : ''}"/>
+        </div>
+      </div>
+
+      <div class="right-col">
+        <div class="progress-card">
+          <div class="card-title">Progress to Professional Fluency</div>
+          <div class="hours-row">
+            <span class="logged">${(loggedSec/3600).toFixed(1)}h</span>
+            <span class="of-total">of ${lang.hours}h target · ${(frac*100).toFixed(1)}%</span>
+          </div>
+          <div class="track">
+            <div class="track-fill" style="width:${(frac*100).toFixed(2)}%"></div>
+            ${MILESTONES.map(m=>`
+              <div class="tick ${frac>=m.frac?'reached':''}" style="left:${m.frac*100}%">
+                <div class="dot"></div>
+                <label>${m.label}</label>
+              </div>`).join('')}
+          </div>
+
+          ${renderGoalSection(lang)}
+          ${renderPaceNote(lang, loggedSec)}
+        </div>
+
+        <div class="manual-card">
+          <div class="card-header-row">
+            <div class="card-title">Log time manually</div>
+            <button class="btn-repeat" id="btnRepeatLast" ${logs.filter(l=>l.languageId===lang.id).length===0?'disabled':''}>↻ Repeat last entry</button>
+          </div>
+          ${renderTodaySummary(lang, langLogs)}
+          <div class="manual-form">
+            <div class="field"><label>Hours</label><input type="number" id="manHours" min="0" value="0"/></div>
+            <div class="field"><label>Minutes</label><input type="number" id="manMinutes" min="0" max="59" value="0"/></div>
+            <div class="field"><label>Date</label><input type="date" id="manDate" value="${new Date().toISOString().slice(0,10)}"/></div>
+            <div class="field grow"><label>Note</label><input type="text" id="manNote" placeholder="e.g. grammar drills"/></div>
+            <button class="btn-add" id="btnManualAdd">Add entry</button>
+          </div>
+        </div>
+
+        <div class="history-card">
+          <div class="card-header-row">
+            <div class="card-title">Session history</div>
+            <button class="btn-export" id="btnExportCSV" ${langLogs.length===0?'disabled':''}>⤓ Export CSV</button>
+          </div>
+          <div class="history-list" id="historyList">
+            ${langLogs.length===0 ? '<div class="history-empty">No sessions logged yet.</div>' :
+              langLogs.map(l => l.id===editingLogId ? renderEditRow(l) : renderHistoryRow(l)).join('')}
+          </div>
+        </div>
+      </div>
+    </div>
+    ` : activeView==='insights' ? `
+    <div class="insights-grid">
+      <div class="insight-card">
+        <div class="card-header-row">
+          <div class="card-title">Study calendar <span class="hint" style="font-size:10px;">(tap a day to open the full calendar)</span></div>
+          <button class="btn-export" id="btnExpandHeatmap">🗓 Full calendar</button>
+        </div>
+        <div id="heatmapClickWrap" style="cursor:pointer;">${renderHeatmap(lang)}</div>
+      </div>
+      <div class="insight-card">
+        <div class="card-header-row">
+          <div class="card-title">Time trend</div>
+          <div class="chart-toggle">
+            <button data-chart-mode="weekly" class="${chartMode==='weekly'?'active':''}">Weekly</button>
+            <button data-chart-mode="monthly" class="${chartMode==='monthly'?'active':''}">Monthly</button>
+          </div>
+        </div>
+        ${renderChart(lang)}
+      </div>
+    </div>
+    ` : activeView==='notes' ? renderNotesView(lang) : renderMapView()}
+  `;
+
+  // wire up ring
+  updateRing(liveElapsed, lang);
+
+  document.querySelectorAll('[data-view]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      activeView = btn.dataset.view;
+      editingLogId = null;
+      editingGoal = false;
+      render();
+    });
+  });
+
+  if(activeView==='log'){
+    document.getElementById('btnStart').addEventListener('click', ()=>startTimer(lang.id));
+    document.getElementById('btnPause').addEventListener('click', pauseTimer);
+    document.getElementById('btnStop').addEventListener('click', ()=>stopTimer(lang.id));
+    document.getElementById('btnManualAdd').addEventListener('click', ()=>addManualLog(lang.id));
+    document.getElementById('btnRepeatLast').addEventListener('click', ()=>repeatLastEntry(lang.id));
+    main.querySelectorAll('[data-del]').forEach(btn=>{
+      btn.addEventListener('click', async ()=>{
+        logs = logs.filter(l=>l.id!==btn.dataset.del);
+        await saveLogs();
+        render();
+      });
+    });
+
+    // Goal editing
+    const editGoalBtn = document.getElementById('btnEditGoal');
+    if(editGoalBtn) editGoalBtn.addEventListener('click', ()=>{ editingGoal = true; render(); });
+    const cancelGoalBtn = document.getElementById('btnCancelGoal');
+    if(cancelGoalBtn) cancelGoalBtn.addEventListener('click', ()=>{ editingGoal = false; render(); });
+    const saveGoalBtn = document.getElementById('btnSaveGoal');
+    if(saveGoalBtn) saveGoalBtn.addEventListener('click', async ()=>{
+      const type = document.getElementById('goalType').value;
+      const hours = parseFloat(document.getElementById('goalHours').value);
+      if(!hours || hours<=0){ alert('Enter a goal greater than zero.'); return; }
+      lang.goal = { type, hours };
+      editingGoal = false;
+      await saveLanguages();
+      render();
+    });
+
+    // CSV export
+    const exportBtn = document.getElementById('btnExportCSV');
+    if(exportBtn && !exportBtn.disabled) exportBtn.addEventListener('click', ()=>exportCSV(lang));
+
+    // Edit / delete history rows
+    main.querySelectorAll('[data-edit]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{ editingLogId = btn.dataset.edit; render(); });
+    });
+    const cancelRowBtn = main.querySelector('[data-cancel]');
+    if(cancelRowBtn) cancelRowBtn.addEventListener('click', ()=>{ editingLogId = null; render(); });
+    const saveRowBtn = main.querySelector('[data-save]');
+    if(saveRowBtn) saveRowBtn.addEventListener('click', async ()=>{
+      const id = saveRowBtn.dataset.save;
+      const row = main.querySelector(`[data-editing-row="${id}"]`);
+      const date = row.querySelector('.edit-date').value;
+      const h = parseFloat(row.querySelector('.edit-hours').value)||0;
+      const m = parseFloat(row.querySelector('.edit-minutes').value)||0;
+      const note = row.querySelector('.edit-note').value.trim();
+      const seconds = Math.round(h*3600 + m*60);
+      if(seconds<=0){ alert('Enter a duration greater than zero.'); return; }
+      const logEntry = logs.find(l=>l.id===id);
+      if(logEntry){ logEntry.date = date; logEntry.seconds = seconds; logEntry.note = note; }
+      editingLogId = null;
+      await saveLogs();
+      render();
+    });
+  } else if(activeView==='insights'){
+    // Chart mode toggle (insights view)
+    main.querySelectorAll('[data-chart-mode]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{ chartMode = btn.dataset.chartMode; render(); });
+    });
+    // Heatmap day interaction -> opens the full calendar, centered on that day
+    wireHeatmapCells(main);
+    const heatmapWrap = document.getElementById('heatmapClickWrap');
+    if(heatmapWrap) heatmapWrap.addEventListener('click', (e)=>{
+      if(!e.target.closest('[data-date]')) openFullCalendarModal(lang);
+    });
+    const expandBtn = document.getElementById('btnExpandHeatmap');
+    if(expandBtn) expandBtn.addEventListener('click', ()=>openFullCalendarModal(lang));
+  } else if(activeView==='notes'){
+    wireNotesView(lang);
+  } else if(activeView==='map'){
+    wireMapView();
+  }
+
+  if(isTimerForThis){
+    if(timerInterval) clearInterval(timerInterval);
+    timerInterval = setInterval(()=>{
+      const elapsed = timer.accumulated + (Date.now()-timer.startTime)/1000;
+      const el = document.getElementById('chronoTime');
+      if(el) el.textContent = fmtHMS(elapsed);
+      updateRing(elapsed, lang);
+    }, 1000);
+  } else if(timerInterval){
+    clearInterval(timerInterval); timerInterval=null;
+  }
+}
+
+function updateRing(elapsedSec, lang){
+  const ring = document.getElementById('ringProgress');
+  if(!ring) return;
+  // Ring shows progress within *this session* relative to a soft 2-hour reference,
+  // so short study sessions still show visible motion.
+  const circumference = 2*Math.PI*88;
+  const sessionRefSeconds = 2*3600;
+  const pct = Math.min(1, elapsedSec / sessionRefSeconds);
+  ring.style.strokeDashoffset = circumference * (1-pct);
+}
+
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+}
+function escapeAttr(str){ return escapeHtml(str); }
+
+/* ================= Timer logic ================= */
+async function startTimer(langId){
+  if(timer.languageId!==langId){
+    timer = { running:true, languageId:langId, startTime:Date.now(), accumulated:0, note:'' };
+  } else {
+    timer.running = true;
+    timer.startTime = Date.now();
+  }
+  await saveTimerState();
+  render();
+}
+async function pauseTimer(){
+  if(!timer.running) return;
+  timer.accumulated += (Date.now()-timer.startTime)/1000;
+  timer.running = false;
+  timer.note = document.getElementById('sessionNote') ? document.getElementById('sessionNote').value : (timer.note||'');
+  await saveTimerState();
+  render();
+}
+async function stopTimer(langId){
+  let totalSeconds = timer.accumulated;
+  if(timer.running){ totalSeconds += (Date.now()-timer.startTime)/1000; }
+  const noteEl = document.getElementById('sessionNote');
+  const note = noteEl ? noteEl.value.trim() : '';
+  if(totalSeconds >= 1){
+    logs.push({ id:uid(), languageId:langId, seconds:Math.round(totalSeconds), date:new Date().toISOString().slice(0,10), note, createdAt:Date.now() });
+    await saveLogs();
+  }
+  await clearTimerState();
+  render();
+}
+
+/* ================= Manual log ================= */
+async function addManualLog(langId){
+  const h = parseFloat(document.getElementById('manHours').value)||0;
+  const m = parseFloat(document.getElementById('manMinutes').value)||0;
+  const date = document.getElementById('manDate').value || new Date().toISOString().slice(0,10);
+  const note = document.getElementById('manNote').value.trim();
+  const seconds = Math.round(h*3600 + m*60);
+  if(seconds<=0){ alert('Enter a duration greater than zero.'); return; }
+  logs.push({ id:uid(), languageId:langId, seconds, date, note, createdAt:Date.now() });
+  await saveLogs();
+  render();
+}
+
+function repeatLastEntry(langId){
+  const langLogs = logs.filter(l=>l.languageId===langId).sort((a,b)=>b.createdAt-a.createdAt);
+  if(langLogs.length===0) return;
+  const last = langLogs[0];
+  const h = Math.floor(last.seconds/3600);
+  const m = Math.round((last.seconds%3600)/60);
+  const hEl = document.getElementById('manHours');
+  const mEl = document.getElementById('manMinutes');
+  const nEl = document.getElementById('manNote');
+  if(hEl) hEl.value = h;
+  if(mEl) mEl.value = m;
+  if(nEl) nEl.value = last.note || '';
+}
+
+/* ================= Full calendar modal ================= */
+const WEEKDAY_LABELS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+function openFullCalendarModal(lang, focusDateStr){
+  if(!lang) return;
+  if(focusDateStr){
+    const d = new Date(focusDateStr+'T00:00:00');
+    calYear = d.getFullYear();
+    calMonth = d.getMonth();
+    calSelectedDate = focusDateStr;
+  } else if(calSelectedDate===null){
+    const today = new Date();
+    calYear = today.getFullYear();
+    calMonth = today.getMonth();
+  }
+  renderFullCalendarModal(lang);
+}
+function closeFullCalendarModal(){
+  document.getElementById('modalRoot').innerHTML = '';
+}
+function renderFullCalendarModal(lang){
+  const firstOfMonth = new Date(calYear, calMonth, 1);
+  const startWeekday = firstOfMonth.getDay();
+  const daysInMonth = new Date(calYear, calMonth+1, 0).getDate();
+  const today = todayStr();
+
+  let maxSec = 1;
+  const daySeconds = {};
+  for(let d=1; d<=daysInMonth; d++){
+    const dstr = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const sec = logs.filter(l=>l.languageId===lang.id && l.date===dstr).reduce((s,l)=>s+l.seconds,0);
+    daySeconds[dstr] = sec;
+    if(sec>maxSec) maxSec = sec;
+  }
+
+  let cells = '';
+  for(let i=0;i<startWeekday;i++) cells += `<div class="cal-day empty"></div>`;
+  for(let d=1; d<=daysInMonth; d++){
+    const dstr = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const sec = daySeconds[dstr];
+    const level = heatmapLevel(sec, maxSec);
+    const isToday = dstr===today;
+    const isSelected = dstr===calSelectedDate;
+    cells += `<div class="cal-day ${isToday?'today':''} ${isSelected?'selected':''}" style="background:${sec>0?HEATMAP_COLORS[level]:'rgba(18,36,46,0.03)'}" data-cal-date="${dstr}">
+      <span class="cal-day-num">${d}</span>
+      <span class="cal-day-hours">${sec>0?fmtDuration(sec):''}</span>
+    </div>`;
+  }
+
+  const monthLabel = firstOfMonth.toLocaleDateString('en-US',{month:'long', year:'numeric'});
+
+  document.getElementById('modalRoot').innerHTML = `
+    <div class="modal-overlay" id="calOverlay">
+      <div class="modal modal-wide">
+        <h3>${escapeHtml(lang.name)} — full calendar</h3>
+        <div class="cal-header">
+          <div class="cal-nav-group">
+            <button class="cal-nav-btn" id="calPrev">‹</button>
+            <div class="cal-month-label">${monthLabel}</div>
+            <button class="cal-nav-btn" id="calNext">›</button>
+          </div>
+          <button class="cal-nav-btn" id="calTodayBtn">Today</button>
+        </div>
+        <div class="cal-grid">
+          ${WEEKDAY_LABELS.map(w=>`<div class="cal-weekday">${w}</div>`).join('')}
+          ${cells}
+        </div>
+        <div class="cal-day-panel" id="calDayPanel">${renderCalDayPanel(lang)}</div>
+        <div class="modal-actions">
+          <button class="btn-ghost" id="closeCalModal">Close</button>
+        </div>
+      </div>
+    </div>`;
+
+  document.getElementById('calOverlay').addEventListener('click', (e)=>{ if(e.target.id==='calOverlay') closeFullCalendarModal(); });
+  document.getElementById('closeCalModal').addEventListener('click', closeFullCalendarModal);
+  document.getElementById('calPrev').addEventListener('click', ()=>{
+    calMonth--; if(calMonth<0){ calMonth=11; calYear--; }
+    renderFullCalendarModal(lang);
+  });
+  document.getElementById('calNext').addEventListener('click', ()=>{
+    calMonth++; if(calMonth>11){ calMonth=0; calYear++; }
+    renderFullCalendarModal(lang);
+  });
+  document.getElementById('calTodayBtn').addEventListener('click', ()=>{
+    const t = new Date();
+    calYear = t.getFullYear(); calMonth = t.getMonth(); calSelectedDate = todayStr();
+    renderFullCalendarModal(lang);
+  });
+  document.querySelectorAll('[data-cal-date]').forEach(cell=>{
+    cell.addEventListener('click', ()=>{
+      calSelectedDate = cell.dataset.calDate;
+      renderFullCalendarModal(lang);
+    });
+  });
+  wireCalDayPanel(lang);
+}
+
+function renderCalDayPanel(lang){
+  if(!calSelectedDate){
+    return `<div class="hint">Tap a day above to view or add a session.</div>`;
+  }
+  const dayLogs = logs.filter(l=>l.languageId===lang.id && l.date===calSelectedDate).sort((a,b)=>b.createdAt-a.createdAt);
+  const totalSec = dayLogs.reduce((s,l)=>s+l.seconds,0);
+  const niceDate = new Date(calSelectedDate+'T00:00:00').toLocaleDateString('en-US',{weekday:'long', month:'long', day:'numeric'});
+  return `
+    <h4>${niceDate} ${dayLogs.length ? '· '+fmtDuration(totalSec)+' across '+dayLogs.length+' session'+(dayLogs.length>1?'s':'') : ''}</h4>
+    <div class="history-list" style="max-height:180px; margin-bottom:16px;">
+      ${dayLogs.length===0 ? '<div class="history-empty">Nothing logged this day yet.</div>' :
+        dayLogs.map(l=>`
+          <div class="history-row" style="color:var(--ink)">
+            <span class="dur" style="color:var(--brass-dim)">${fmtDuration(l.seconds)}</span>
+            <span class="note" style="color:var(--ink)">${escapeHtml(l.note||'—')}</span>
+            <button class="icon-btn del" data-cal-del="${l.id}" title="Delete entry" style="color:var(--ink)">✕</button>
+          </div>`).join('')}
+    </div>
+    <div class="field-stack">
+      <div class="card-title" style="color:var(--ink); font-size:14px;">Add a session for this day</div>
+      <div class="manual-form" style="gap:10px;">
+        <div class="field"><label>Hours</label><input type="number" id="calHours" min="0" value="0"/></div>
+        <div class="field"><label>Minutes</label><input type="number" id="calMinutes" min="0" max="59" value="0"/></div>
+        <div class="field grow"><label>Note</label><input type="text" id="calNote" placeholder="optional"/></div>
+        <button class="btn-add" id="calAddSession">Add session</button>
+      </div>
+    </div>`;
+}
+function wireCalDayPanel(lang){
+  document.querySelectorAll('[data-cal-del]').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      logs = logs.filter(l=>l.id!==btn.dataset.calDel);
+      await saveLogs();
+      render();
+      renderFullCalendarModal(lang);
+    });
+  });
+  const addBtn = document.getElementById('calAddSession');
+  if(addBtn) addBtn.addEventListener('click', async ()=>{
+    const h = parseFloat(document.getElementById('calHours').value)||0;
+    const m = parseFloat(document.getElementById('calMinutes').value)||0;
+    const note = document.getElementById('calNote').value.trim();
+    const seconds = Math.round(h*3600 + m*60);
+    if(seconds<=0){ alert('Enter a duration greater than zero.'); return; }
+    logs.push({ id:uid(), languageId:lang.id, seconds, date:calSelectedDate, note, createdAt:Date.now() });
+    await saveLogs();
+    render();
+    renderFullCalendarModal(lang);
+  });
+}
+
+/* ================= Learning notes view ================= */
+function filteredNotes(lang){
+  const q = noteSearchQuery.trim().toLowerCase();
+  return learningNotes
+    .filter(n=>n.languageId===lang.id)
+    .filter(n=>noteTypeFilter==='all' || n.type===noteTypeFilter)
+    .filter(n=>{
+      if(!q) return true;
+      const hay = [n.title, n.translation, n.content, (n.tags||[]).join(' ')].join(' ').toLowerCase();
+      return hay.includes(q);
+    })
+    .sort((a,b)=>b.createdAt-a.createdAt);
+}
+
+function renderNotesGridHTML(lang){
+  const notes = filteredNotes(lang);
+  if(notes.length===0){
+    const msg = learningNotes.filter(n=>n.languageId===lang.id).length===0
+      ? 'No notes yet for '+escapeHtml(lang.name)+'. Add your first conjugated verb, grammar note, or vocab word.'
+      : 'Nothing matches your search or filter.';
+    return `<div class="notes-empty">${msg}</div>`;
+  }
+  return notes.map(n=>`
+    <div class="note-card">
+      <div class="note-type-tag ${n.type}">${noteTypeLabel(n.type)}</div>
+      <div class="note-title">${escapeHtml(n.title)}</div>
+      ${n.translation ? `<div class="note-translation">${escapeHtml(n.translation)}</div>` : ''}
+      ${n.content ? `<div class="note-content">${escapeHtml(n.content)}</div>` : ''}
+      ${(n.tags && n.tags.length) ? `<div class="note-tags">${n.tags.map(t=>`<span class="note-tag">#${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+      <div class="note-actions">
+        <button class="icon-btn edit" data-note-edit="${n.id}" title="Edit">✎</button>
+        <button class="icon-btn cancel" data-note-del="${n.id}" title="Delete">✕</button>
+      </div>
+    </div>`).join('');
+}
+
+function renderNotesView(lang){
+  return `
+    <div class="notes-toolbar">
+      <div class="notes-search">
+        <input type="text" id="noteSearchInput" placeholder="Search verbs, notes, vocab, phrases…" value="${escapeAttr(noteSearchQuery)}"/>
+      </div>
+      <div class="filter-chips">
+        <button class="filter-chip ${noteTypeFilter==='all'?'active':''}" data-note-filter="all">All</button>
+        ${NOTE_TYPES.map(t=>`<button class="filter-chip ${noteTypeFilter===t.key?'active':''}" data-note-filter="${t.key}">${t.label}</button>`).join('')}
+      </div>
+      <button class="btn-add-note" id="btnAddNote">+ Add note</button>
+    </div>
+    <div class="notes-grid" id="notesGrid">${renderNotesGridHTML(lang)}</div>`;
+}
+
+function wireNotesView(lang){
+  const searchInput = document.getElementById('noteSearchInput');
+  if(searchInput){
+    searchInput.addEventListener('input', ()=>{
+      noteSearchQuery = searchInput.value;
+      const grid = document.getElementById('notesGrid');
+      if(grid) grid.innerHTML = renderNotesGridHTML(lang);
+      wireNotesGridOnly(lang);
+    });
+  }
+  document.querySelectorAll('[data-note-filter]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{ noteTypeFilter = btn.dataset.noteFilter; render(); });
+  });
+  const addBtn = document.getElementById('btnAddNote');
+  if(addBtn) addBtn.addEventListener('click', ()=>openNoteModal(lang));
+  wireNotesGridOnly(lang);
+}
+function wireNotesGridOnly(lang){
+  document.querySelectorAll('[data-note-edit]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const note = learningNotes.find(n=>n.id===btn.dataset.noteEdit);
+      openNoteModal(lang, note);
+    });
+  });
+  document.querySelectorAll('[data-note-del]').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      if(!confirm('Delete this note?')) return;
+      learningNotes = learningNotes.filter(n=>n.id!==btn.dataset.noteDel);
+      await saveLearningNotes();
+      render();
+    });
+  });
+}
+
+function openNoteModal(lang, existingNote){
+  editingNoteId = existingNote ? existingNote.id : null;
+  const type = existingNote ? existingNote.type : 'verb';
+  renderNoteModal(lang, type, existingNote);
+}
+function renderNoteModal(lang, type, existingNote){
+  const titleLabel = type==='verb' ? 'Infinitive' : type==='grammar' ? 'Topic' : type==='vocab' ? 'Word' : 'Phrase';
+  const contentLabel = type==='verb' ? 'Conjugation (one form per line)' : type==='grammar' ? 'Notes' : type==='vocab' ? 'Notes / example sentence' : 'Usage / context';
+  const contentPlaceholder = type==='verb' ? 'yo hablo\ntú hablas\nél/ella habla\nnosotros hablamos\nvosotros habláis\nellos hablan' : type==='grammar' ? 'e.g. Use ser for permanent traits, estar for temporary states…' : type==='vocab' ? 'e.g. Used when greeting someone in the morning.' : 'e.g. Said when leaving a shop.';
+
+  document.getElementById('modalRoot').innerHTML = `
+    <div class="modal-overlay" id="noteOverlay">
+      <div class="modal">
+        <h3>${existingNote ? 'Edit note' : 'Add a note'} <span style="font-size:13px; color:rgba(18,36,46,0.5); font-family:var(--font-mono);">· ${escapeHtml(lang.name)}</span></h3>
+        <div class="type-select-row" id="noteTypeRow">
+          ${NOTE_TYPES.map(t=>`<button type="button" class="type-select-btn ${type===t.key?'active':''}" data-type-btn="${t.key}">${t.label}</button>`).join('')}
+        </div>
+        <div class="note-form-grid" style="margin-top:16px;">
+          <div class="field"><label>${titleLabel}</label><input type="text" id="noteTitle" value="${existingNote ? escapeAttr(existingNote.title) : ''}" placeholder="${titleLabel}"/></div>
+          <div class="field"><label>Translation / meaning (optional)</label><input type="text" id="noteTranslation" value="${existingNote ? escapeAttr(existingNote.translation||'') : ''}"/></div>
+          <div class="field">
+            <label>${contentLabel}</label>
+            <textarea id="noteContent" rows="5" placeholder="${escapeAttr(contentPlaceholder)}" style="width:100%; background:rgba(255,255,255,0.6); border:1px solid rgba(18,36,46,0.2); color:var(--ink); border-radius:8px; padding:9px 10px; font-family:var(--font-body); font-size:14px; resize:vertical;">${existingNote ? escapeHtml(existingNote.content||'') : ''}</textarea>
+          </div>
+          <div class="field"><label>Tags / category (comma separated)</label><input type="text" id="noteTags" value="${existingNote ? escapeAttr((existingNote.tags||[]).join(', ')) : ''}" placeholder="e.g. irregular, present tense"/></div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn-ghost" id="cancelNoteModal">Cancel</button>
+          <button class="btn-add" id="saveNoteModal">${existingNote ? 'Save changes' : 'Add note'}</button>
+        </div>
+      </div>
+    </div>`;
+
+  document.getElementById('noteOverlay').addEventListener('click', (e)=>{ if(e.target.id==='noteOverlay') closeNoteModal(); });
+  document.getElementById('cancelNoteModal').addEventListener('click', closeNoteModal);
+  document.querySelectorAll('[data-type-btn]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      // preserve in-progress field values across a type switch
+      const draft = {
+        title: document.getElementById('noteTitle').value,
+        translation: document.getElementById('noteTranslation').value,
+        content: document.getElementById('noteContent').value,
+        tags: document.getElementById('noteTags').value,
+      };
+      renderNoteModal(lang, btn.dataset.typeBtn, existingNote);
+      document.getElementById('noteTitle').value = draft.title;
+      document.getElementById('noteTranslation').value = draft.translation;
+      document.getElementById('noteContent').value = draft.content;
+      document.getElementById('noteTags').value = draft.tags;
+    });
+  });
+  document.getElementById('saveNoteModal').addEventListener('click', async ()=>{
+    const activeTypeBtn = document.querySelector('[data-type-btn].active');
+    const chosenType = activeTypeBtn ? activeTypeBtn.dataset.typeBtn : type;
+    const title = document.getElementById('noteTitle').value.trim();
+    const translation = document.getElementById('noteTranslation').value.trim();
+    const content = document.getElementById('noteContent').value.trim();
+    const tags = document.getElementById('noteTags').value.split(',').map(t=>t.trim()).filter(Boolean);
+    if(!title){ alert('Please enter a title.'); return; }
+    if(existingNote){
+      existingNote.type = chosenType; existingNote.title = title; existingNote.translation = translation;
+      existingNote.content = content; existingNote.tags = tags;
+    } else {
+      learningNotes.push({ id:uid(), languageId:lang.id, type:chosenType, title, translation, content, tags, createdAt:Date.now() });
+    }
+    await saveLearningNotes();
+    closeNoteModal();
+    render();
+  });
+}
+function closeNoteModal(){
+  editingNoteId = null;
+  document.getElementById('modalRoot').innerHTML = '';
+}
+
+/* ================= World map view ================= */
+let leafletMapInstance = null;
+let leafletMarkers = {};
+
+function markerStyleFor(c, addedNames){
+  const isActive = addedNames.includes(c.language);
+  const isSelected = c.code===mapSelectedCountryCode;
+  return {
+    radius: isSelected ? 10 : (isActive ? 8 : 6),
+    color: isSelected ? '#EDE6D3' : (isActive ? '#C9A44C' : 'rgba(159,179,189,0.8)'),
+    weight: isSelected ? 2 : 1,
+    fillColor: isActive ? '#C9A44C' : 'rgba(159,179,189,0.55)',
+    fillOpacity: 0.85,
+    className: `${isActive?'active-lang':''} ${isSelected?'selected-dot':''}`.trim(),
+  };
+}
+
+function initLeafletMap(){
+  const container = document.getElementById('mapLeaflet');
+  if(!container || typeof L === 'undefined') return;
+
+  if(leafletMapInstance){
+    leafletMapInstance.remove();
+    leafletMapInstance = null;
+    leafletMarkers = {};
+  }
+
+  const map = L.map(container, {
+    center: [20, 10],
+    zoom: 2,
+    minZoom: 2,
+    maxZoom: 8,
+    worldCopyJump: true,
+    zoomControl: true,
+  });
+  leafletMapInstance = map;
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    subdomains: 'abcd',
+    maxZoom: 19,
+  }).addTo(map);
+
+  const addedNames = languages.map(l=>l.name);
+  const countries = getAllMapCountries();
+  countries.forEach(c=>{
+    const marker = L.circleMarker([c.lat, c.lon], markerStyleFor(c, addedNames)).addTo(map);
+    marker.bindTooltip(`${escapeHtml(c.name)} — ${escapeHtml(c.language)}`, {direction:'top', offset:[0,-4]});
+    marker.on('click', ()=>{
+      mapSelectedCountryCode = c.code;
+      const panel = document.getElementById('factsPanel');
+      if(panel) panel.innerHTML = renderFactsPanel();
+      wireFactsPanelButtons();
+      restyleMapMarkers();
+    });
+    leafletMarkers[c.code] = marker;
+  });
+}
+
+function restyleMapMarkers(){
+  const addedNames = languages.map(l=>l.name);
+  const countries = getAllMapCountries();
+  countries.forEach(c=>{
+    const marker = leafletMarkers[c.code];
+    if(!marker) return;
+    marker.setStyle(markerStyleFor(c, addedNames));
+  });
+}
+function renderFactsPanel(){
+  if(!mapSelectedCountryCode){
+    return `<div class="facts-empty">Tap a glowing dot on the map to see quick facts written in that language.</div>`;
+  }
+  const countries = getAllMapCountries();
+  const country = countries.find(c=>c.code===mapSelectedCountryCode);
+  if(!country) return `<div class="facts-empty">Tap a dot on the map to see facts.</div>`;
+  const addedNames = languages.map(l=>l.name);
+  const isActive = addedNames.includes(country.language);
+  if(!isActive){
+    return `
+      <div class="facts-country-name">${escapeHtml(country.name)}</div>
+      <div class="facts-lang-tag">${escapeHtml(country.language)}</div>
+      <div class="facts-empty" style="margin:0;">Add ${escapeHtml(country.language)} to your tracked languages to unlock facts about ${escapeHtml(country.name)} written in ${escapeHtml(country.language)}.</div>
+      <button class="facts-unlock-btn" id="btnUnlockLang" data-lang-name="${escapeAttr(country.language)}">+ Add ${escapeHtml(country.language)}</button>`;
+  }
+  return `
+    <div class="facts-country-name">${escapeHtml(country.name)}</div>
+    <div class="facts-lang-tag">${escapeHtml(country.language)}</div>
+    ${country.facts.map(f=>`
+      <div class="fact-item">
+        <div class="fact-native">${escapeHtml(f.native)}</div>
+        <div class="fact-en">${escapeHtml(f.en)}</div>
+      </div>`).join('')}`;
+}
+function renderMapView(){
+  const addedNames = languages.map(l=>l.name);
+  return `
+    <div class="map-wrap">
+      <div class="map-svg-card">
+        <div class="card-title">Where your languages are spoken</div>
+        <div id="mapLeaflet" class="leaflet-map-container"></div>
+        <div class="map-legend">
+          <span><span class="dot-sample" style="background:var(--brass); box-shadow:0 0 4px var(--brass);"></span>Currently learning</span>
+          <span><span class="dot-sample" style="background:rgba(159,179,189,0.6);"></span>Other FSI languages</span>
+          ${addedNames.length===0 ? '<span style="color:var(--stamp-red);">Add a language to light up its countries</span>' : ''}
+        </div>
+      </div>
+      <div class="facts-card" id="factsPanel">${renderFactsPanel()}</div>
+    </div>`;
+}
+function wireMapView(){
+  initLeafletMap();
+  wireFactsPanelButtons();
+}
+function wireFactsPanelButtons(){
+  const unlockBtn = document.getElementById('btnUnlockLang');
+  if(unlockBtn){
+    unlockBtn.addEventListener('click', async ()=>{
+      const langName = unlockBtn.dataset.langName;
+      const preset = FSI_LANGUAGES.find(f=>f.name===langName);
+      if(languages.some(l=>l.name===langName)) return;
+      const newLang = preset
+        ? { id:uid(), name:preset.name, hours:preset.hours, category:preset.category }
+        : { id:uid(), name:langName, hours:900, category:null };
+      languages.push(newLang);
+      selectedLangId = newLang.id;
+      await saveLanguages();
+      render();
+    });
+  }
+}
+
+/* ================= Add language modal ================= */
+function openAddLangModal(){
+  addLangTab = "preset";
+  renderModal();
+}
+function closeModal(){ document.getElementById('modalRoot').innerHTML = ''; }
+
+function renderModal(){
+  const usedNames = new Set(languages.map(l=>l.name.toLowerCase()));
+  const presetOptions = FSI_LANGUAGES
+    .filter(f=>!usedNames.has(f.name.toLowerCase()))
+    .map(f=>`<option value="${f.name}">${f.name} — ${f.hours}h (${CATEGORY_LABELS[f.category].split('·')[0].trim()})</option>`)
+    .join('');
+
+  document.getElementById('modalRoot').innerHTML = `
+    <div class="modal-overlay" id="overlay">
+      <div class="modal">
+        <h3>Add a language</h3>
+        <div class="modal-tabs">
+          <div class="modal-tab ${addLangTab==='preset'?'active':''}" data-tab="preset">FSI preset</div>
+          <div class="modal-tab ${addLangTab==='custom'?'active':''}" data-tab="custom">Custom</div>
+        </div>
+        <div id="modalBody"></div>
+        <div class="modal-actions">
+          <button class="btn-ghost" id="cancelModal">Cancel</button>
+          <button class="btn-add" id="confirmModal">Add language</button>
+        </div>
+      </div>
+    </div>`;
+
+  const body = document.getElementById('modalBody');
+  if(addLangTab==='preset'){
+    body.innerHTML = `
+      <div class="field-stack">
+        <div class="field">
+          <label>Language</label>
+          <select id="presetSelect">${presetOptions || '<option>All FSI languages already added</option>'}</select>
+        </div>
+        <div class="hint">Hours are FSI's published estimate for an English speaker to reach Professional Working Proficiency (ILR level 3).</div>
+      </div>`;
+  } else {
+    body.innerHTML = `
+      <div class="field-stack">
+        <div class="field">
+          <label>Language name</label>
+          <input type="text" id="customName" placeholder="e.g. Icelandic"/>
+        </div>
+        <div class="field">
+          <label>Target hours to fluency</label>
+          <input type="number" id="customHours" min="1" value="900"/>
+        </div>
+        <div class="hint">Not sure? FSI hard languages sit around 1100h, super-hard (Arabic, Chinese, Japanese, Korean) around 2200h.</div>
+      </div>`;
+  }
+
+  document.getElementById('overlay').addEventListener('click', (e)=>{ if(e.target.id==='overlay') closeModal(); });
+  document.getElementById('cancelModal').addEventListener('click', closeModal);
+  document.querySelectorAll('.modal-tab').forEach(tab=>{
+    tab.addEventListener('click', ()=>{ addLangTab = tab.dataset.tab; renderModal(); });
+  });
+  document.getElementById('confirmModal').addEventListener('click', async ()=>{
+    if(addLangTab==='preset'){
+      const sel = document.getElementById('presetSelect');
+      if(!sel || !sel.value) return closeModal();
+      const preset = FSI_LANGUAGES.find(f=>f.name===sel.value);
+      if(!preset) return closeModal();
+      const newLang = { id:uid(), name:preset.name, hours:preset.hours, category:preset.category };
+      languages.push(newLang);
+      selectedLangId = newLang.id;
+    } else {
+      const name = document.getElementById('customName').value.trim();
+      const hours = parseFloat(document.getElementById('customHours').value)||0;
+      if(!name || hours<=0){ alert('Enter a name and a positive number of hours.'); return; }
+      const newLang = { id:uid(), name, hours, category:null };
+      languages.push(newLang);
+      selectedLangId = newLang.id;
+    }
+    await saveLanguages();
+    closeModal();
+    render();
+  });
+}
+
+/* ================= Init ================= */
+document.getElementById('openAddLang').addEventListener('click', openAddLangModal);
+
+(async function init(){
+  await loadState();
+  render();
+})();
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{ /* ignore if unavailable */ });
+  });
+}
+</script>
+</body>
+</html>

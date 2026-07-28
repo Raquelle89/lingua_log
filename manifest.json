@@ -1,0 +1,13 @@
+{
+  "name": "Lingua Log — FSI Time Tracker",
+  "short_name": "Lingua Log",
+  "description": "Track your language learning hours against FSI proficiency targets.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#12242E",
+  "theme_color": "#12242E",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
